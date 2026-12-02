@@ -1,0 +1,18 @@
+# Python 字节码与构建产物 / Python caches & build artifacts
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+dist/
+build/
+.venv/
+
+# 本机私有运行态与主机配置（禁止入库） / Local runtime state & private host configs
+polyphonia.yaml
+.polyphonia/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+
+# macOS 元数据 / macOS metadata
+.DS_Store

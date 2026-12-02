@@ -1,0 +1,14 @@
+# 通过标准输入提交非交互式任务 / Submit non-interactive tasks through stdin.
+name: kimi-code
+label: Kimi Code
+category: coding
+binary: kimi
+probe_args: [--version]
+read_only_args: [--print, --plan]
+write_args: [--print]
+cwd_flag: --work-dir
+prompt_mode: stdin
+supports_sessions: false
+description: Kimi Code CLI in print mode.
+homepage: https://moonshotai.github.io/kimi-cli/
+env_passthrough: [KIMI_API_KEY]

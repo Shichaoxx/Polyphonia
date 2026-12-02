@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "polyphonia"
+version = "0.1.0"
+description = "A local control plane for coding agents across SSH hosts"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = ["PyYAML>=6.0"]
+license = "MIT"
+license-files = ["LICENSE"]
+
+[project.scripts]
+polyphonia = "polyphonia.cli:main"
+
+[tool.setuptools]
+include-package-data = false
+
+[tool.setuptools.packages.find]
+where = ["src"]
+namespaces = false
+
+[tool.setuptools.package-data]
+# 内置适配器与控制台作为包资源发布 / Ship built-in adapters and the console as package resources.
+polyphonia = ["web/*", "web/assets/*", "builtin_adapters/*.yaml"]

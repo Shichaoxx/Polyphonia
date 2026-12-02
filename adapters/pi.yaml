@@ -1,0 +1,14 @@
+# 只读模式仅启用文件读取和搜索工具 / Enable only file reading and search tools in read-only mode.
+name: pi
+label: Pi
+category: coding
+binary: pi
+probe_args: [--version]
+read_only_args: [--print, --no-extensions, --tools, "read,grep,find,ls"]
+write_args: [--print]
+cwd_flag: null
+prompt_mode: stdin
+supports_sessions: false
+description: Pi coding agent in print mode.
+homepage: https://pi.dev/
+env_passthrough: [ANTHROPIC_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY]

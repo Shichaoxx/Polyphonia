@@ -1,0 +1,62 @@
+# Polyphonia 配置示例（复制到 ~/.config/polyphonia/config.yaml 后按本机环境修改）
+# Polyphonia example configuration (copy to ~/.config/polyphonia/config.yaml and customize)
+
+defaults:
+  connect_timeout_sec: 8
+  default_mode: read_only          # 默认只读护栏 / Default to read-only guardrail
+  default_gpu_policy: forbid       # 默认禁止启动 GPU 任务 / Forbid GPU jobs by default
+
+hosts:
+  - name: local
+    kind: local
+    label: "Local workstation"
+    enabled: true
+    allowed_repos:
+      - "~/projects"
+
+  - name: gpu-lab
+    kind: ssh
+    ssh_target: "gpu-server"       # 对应 ~/.ssh/config 中的 Host 别名 / Host alias in ~/.ssh/config
+    label: "远端多卡实验服务器"
+    enabled: true
+    proxy_url: "http://127.0.0.1:7890"
+    path_prefix: "$HOME/.local/bin"
+    allowed_repos:
+      - "/srv/projects"
+      - "/srv/runs"
+
+adapters:
+  codex:
+    enabled: true
+    driver: codex
+  antigravity:
+    enabled: true
+    driver: antigravity
+  claude-code:
+    enabled: true
+    driver: generic_cli
+    adapter_file: "adapters/claude-code.yaml"
+  kimi-code:
+    enabled: false
+    driver: generic_cli
+    adapter_file: "adapters/kimi-code.yaml"
+  qcoder:
+    enabled: false
+    driver: generic_cli
+    adapter_file: "adapters/qcoder.yaml"
+  dsh:
+    enabled: false
+    driver: generic_cli
+    adapter_file: "adapters/dsh.yaml"
+  gemini-cli:
+    enabled: false
+    driver: generic_cli
+    adapter_file: "adapters/gemini-cli.yaml"
+  pi:
+    enabled: false
+    driver: generic_cli
+    adapter_file: "adapters/pi.yaml"
+  hermes:
+    enabled: false
+    driver: generic_cli
+    adapter_file: "adapters/hermes.yaml"

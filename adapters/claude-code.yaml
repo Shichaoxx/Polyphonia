@@ -1,0 +1,14 @@
+# 以计划权限执行只读任务 / Use plan permissions for read-only dispatches.
+name: claude-code
+label: Claude Code
+category: coding
+binary: claude
+probe_args: [--version]
+read_only_args: [-p, --permission-mode, plan]
+write_args: [-p]
+cwd_flag: null
+prompt_mode: stdin
+supports_sessions: false
+description: Claude Code in print mode.
+homepage: https://code.claude.com/
+env_passthrough: [ANTHROPIC_API_KEY]

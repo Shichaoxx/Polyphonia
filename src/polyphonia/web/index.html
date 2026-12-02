@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<!-- Polyphonia 本地复调控制台入口 / Polyphonia local humanist control deck entry -->
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Polyphonia</title>
+  <link rel="stylesheet" href="/assets/styles.css">
+</head>
+<body>
+  <!-- 常驻毛玻璃顶栏 / Sticky frosted glass header -->
+  <header class="topbar" id="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <button class="icon-btn mobile-rail-btn" id="mobileRailBtn" type="button" aria-label="Toggle hosts and voices">
+          <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+            <path d="M2.5 4.5H15.5M2.5 9H15.5M2.5 13.5H11" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+        </button>
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="26" height="26" viewBox="0 0 28 28" fill="none">
+            <path d="M3 10C7 5.5 11 5.5 14 10C17 14.5 21 14.5 25 10" stroke="var(--accent)" stroke-width="2" stroke-linecap="round"/>
+            <path d="M3 15.5C7 11 11 11 14 15.5C17 20 21 20 25 15.5" stroke="var(--mineral)" stroke-width="1.75" stroke-linecap="round" opacity="0.9"/>
+            <path d="M3 21C7 17.5 11 17.5 14 21C17 24.5 21 24.5 25 21" stroke="var(--sage)" stroke-width="1.5" stroke-linecap="round" opacity="0.85"/>
+          </svg>
+        </span>
+        <div class="brand-text">
+          <span class="brand-title">Polyphonia</span>
+          <span class="brand-sub" data-i18n="brandSub">复调协奏 · 异构 Agent 控制面</span>
+        </div>
+      </div>
+
+      <nav class="nav-tabs" aria-label="Main navigation">
+        <button class="nav-tab is-active" type="button" data-view="deck" data-i18n="navDeck">控制台</button>
+        <button class="nav-tab" type="button" data-view="ledger" data-i18n="navLedger">派单账本</button>
+        <button class="nav-tab" type="button" data-view="connect" data-i18n="navConnect">MCP 与 A2A</button>
+      </nav>
+
+      <div class="topbar-actions">
+        <span class="loopback-pill" id="healthPill" title="Local loopback control plane">
+          <span class="dot is-sage"></span>
+          <span class="mono" id="versionTag">v0.1.0</span>
+        </span>
+        <button class="ghost-btn" id="refreshBtn" type="button" title="Refresh overview">
+          <svg class="refresh-icon" width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M13.5 8A5.5 5.5 0 1 1 11.9 4.1M13.5 2.5V5.5H10.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span data-i18n="btnRefresh">刷新</span>
+        </button>
+        <button class="ghost-btn" id="langBtn" type="button" title="Switch language">中 / EN</button>
+        <button class="icon-btn" id="themeBtn" type="button" title="Toggle light/dark theme" aria-label="Toggle theme">
+          <svg id="themeIconSun" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <circle cx="8" cy="8" r="2.8" stroke="currentColor" stroke-width="1.5"/>
+            <path d="M8 1.5V3.1M8 12.9V14.5M1.5 8H3.1M12.9 8H14.5M3.4 3.4L4.6 4.6M11.4 11.4L12.6 12.6M12.6 3.4L11.4 4.6M4.6 11.4L3.4 12.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+          <svg id="themeIconMoon" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true" hidden>
+            <path d="M13.2 9.9A5.5 5.5 0 0 1 6.1 2.8a5.5 5.5 0 1 0 7.1 7.1Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="rail-backdrop" id="railBackdrop" hidden></div>
+
+  <!-- 主视图 1：复调控制台 / View 1: Control Deck -->
+  <main class="shell" id="viewDeck">
+    <div class="deck-grid">
+      <!-- 左侧主机与声部乐器架 / Left rail: Hosts & Agent Voices -->
+      <aside class="rail" id="railPanel" aria-label="Hosts and Adapters">
+        <section class="rail-section">
+          <div class="section-head">
+            <div>
+              <p class="eyebrow" data-i18n="hostsEyebrow">节点与算力</p>
+              <h2 class="section-title" data-i18n="hostsTitle">主机与 GPU</h2>
+            </div>
+            <button class="subtle-btn" id="openAddHostBtn" type="button" data-i18n="btnAddHost">+ 主机</button>
+          </div>
+          <div class="host-list" id="hostList">
+            <div class="empty-hint" data-i18n="loading">正在探测本机与远端节点…</div>
+          </div>
+        </section>
+
+        <section class="rail-section">
+          <div class="section-head">
+            <div>
+              <p class="eyebrow" data-i18n="voicesEyebrow">异构声部</p>
+              <h2 class="section-title" data-i18n="voicesTitle">Agent 适配器</h2>
+            </div>
+            <button class="subtle-btn" id="openAddAdapterBtn" type="button" data-i18n="btnAddAdapter">+ 自定义</button>
+          </div>
+          <p class="rail-note" data-i18n="voicesNote">一键启用或停用不同 Coding Agent 工具，主 Agent 通过 MCP 自动感知变更。</p>
+          <div class="adapter-list" id="adapterList"></div>
+        </section>
+      </aside>
+
+      <!-- 主舞台：指标、实时会话、窥探阅读器与护栏派单台 / Main concert stage -->
+      <div class="stage">
+        <!-- 安静的纸面摘要条 / Quiet typographic telemetry strip -->
+        <section class="hero-strip">
+          <div class="hero-copy">
+            <p class="eyebrow" data-i18n="heroEyebrow">ZERO-DAEMON MULTI-HOST ORCHESTRATION</p>
+            <h1 class="hero-title" data-i18n="heroTitle">跨机异构 Coding Agent 协同台</h1>
+            <p class="hero-desc" data-i18n="heroDesc">零远端常驻守护进程，复用标准 SSH 与各工具原生会话存储；以只读护栏与显存门禁保护正在运行的实验与代码库。</p>
+          </div>
+          <div class="kpi-strip" id="kpiStrip">
+            <div class="kpi">
+              <span class="kpi-value" id="kpiHosts">—</span>
+              <span class="kpi-label" data-i18n="kpiHosts">在线节点</span>
+            </div>
+            <div class="kpi">
+              <span class="kpi-value" id="kpiGpus">—</span>
+              <span class="kpi-label" data-i18n="kpiGpus">空闲 GPU</span>
+            </div>
+            <div class="kpi">
+              <span class="kpi-value" id="kpiVoices">—</span>
+              <span class="kpi-label" data-i18n="kpiVoices">启用声部</span>
+            </div>
+            <div class="kpi">
+              <span class="kpi-value" id="kpiSessions">—</span>
+              <span class="kpi-label" data-i18n="kpiSessions">活跃会话</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- 实时会话列表 / Live sessions panel -->
+        <section class="card" id="sessionsCard">
+          <div class="card-head">
+            <div>
+              <p class="eyebrow" data-i18n="sessionsEyebrow">LIVE OBSERVATION</p>
+              <h2 class="card-title" data-i18n="sessionsTitle">实时会话与只读窥探</h2>
+            </div>
+            <div class="filter-bar">
+              <select class="field-select compact" id="sessionHostFilter" aria-label="Filter by host"></select>
+              <select class="field-select compact" id="sessionAdapterFilter" aria-label="Filter by adapter"></select>
+              <input class="field-input compact" id="sessionSearchInput" type="search" placeholder="筛选标题、路径或 ID…" data-i18n-placeholder="searchSessions">
+            </div>
+          </div>
+          <!-- 只读会话窥探阅读器（置顶于卡片列表上方，点击即见）/ Read-only peek reader above list -->
+          <div class="peek-drawer" id="peekDrawer" hidden>
+            <div class="peek-head">
+              <div>
+                <span class="badge is-sage" data-i18n="peekReadOnly">SQLite 只读窥探 · 零锁表</span>
+                <h3 class="peek-title" id="peekTitle">—</h3>
+                <p class="peek-meta mono" id="peekMeta">—</p>
+              </div>
+              <div class="peek-actions">
+                <button class="subtle-btn" id="peekTargetBtn" type="button" data-i18n="btnUseTarget">填入派单台</button>
+                <button class="icon-btn" id="peekCloseBtn" type="button" aria-label="Close peek">×</button>
+              </div>
+            </div>
+            <div class="peek-turns" id="peekTurns"></div>
+          </div>
+
+          <div class="session-grid" id="sessionList"></div>
+          <div class="sessions-more" id="sessionsMore" hidden>
+            <button class="ghost-btn" id="toggleAllSessionsBtn" type="button"></button>
+          </div>
+        </section>
+
+        <!-- 护栏派单与跨模型复核台 / Guarded dispatch & cross-review composer -->
+        <section class="card" id="composerCard">
+          <div class="card-head">
+            <div>
+              <p class="eyebrow" data-i18n="composerEyebrow">POLICY-FIRST DISPATCH</p>
+              <h2 class="card-title" data-i18n="composerTitle">护栏协同派单</h2>
+            </div>
+            <div class="segmented" role="tablist" aria-label="Dispatch mode">
+              <button class="seg-btn is-active" id="tabStandard" type="button" data-composer-mode="dispatch" data-i18n="tabStandard">标准派单</button>
+              <button class="seg-btn" id="tabReview" type="button" data-composer-mode="cross_review" data-i18n="tabReview">跨模型只读复核</button>
+            </div>
+          </div>
+
+          <form class="composer-form" id="dispatchForm">
+            <div class="form-row cols-3">
+              <label class="field">
+                <span class="field-label" data-i18n="lblHost">目标主机</span>
+                <select class="field-select" id="dispatchHost" required></select>
+              </label>
+              <label class="field">
+                <span class="field-label" data-i18n="lblAdapter">执行声部</span>
+                <select class="field-select" id="dispatchAdapter" required></select>
+              </label>
+              <label class="field">
+                <span class="field-label">
+                  <span data-i18n="lblTargetSession">目标会话（可选）</span>
+                  <button class="inline-clear" id="clearTargetSessionBtn" type="button" hidden data-i18n="btnClear">清除</button>
+                </span>
+                <input class="field-input mono" id="dispatchTargetSession" type="text" placeholder="留空则启动一次性任务" data-i18n-placeholder="phTargetSession">
+              </label>
+            </div>
+
+            <div class="form-row cols-2">
+              <label class="field">
+                <span class="field-label" data-i18n="lblCwd">工作目录 (cwd)</span>
+                <input class="field-input mono" id="dispatchCwd" type="text" required placeholder="/path/to/repo">
+                <span class="quick-chips" id="cwdChips"></span>
+              </label>
+              <label class="field">
+                <span class="field-label" data-i18n="lblRepoScope">仓库范围护栏（可选，逗号分隔）</span>
+                <input class="field-input mono" id="dispatchRepoScope" type="text" placeholder="默认继承主机 allowed_repos" data-i18n-placeholder="phRepoScope">
+              </label>
+            </div>
+
+            <!-- 护栏策略控制带 / Policy guardrail strip -->
+            <div class="policy-band" id="policyBand">
+              <div class="policy-group">
+                <span class="field-label" data-i18n="lblSandbox">执行权限</span>
+                <div class="segmented small" id="modeSegment">
+                  <button class="seg-btn is-active" type="button" data-policy-mode="read_only" data-i18n="modeReadOnly">只读 · Read-Only</button>
+                  <button class="seg-btn" type="button" data-policy-mode="write" data-i18n="modeWrite">写入 · Write</button>
+                </div>
+              </div>
+              <div class="policy-group">
+                <span class="field-label" data-i18n="lblGpuPolicy">GPU 门禁</span>
+                <div class="segmented small" id="gpuSegment">
+                  <button class="seg-btn is-active" type="button" data-gpu-policy="forbid" data-i18n="gpuForbid">禁止 GPU</button>
+                  <button class="seg-btn" type="button" data-gpu-policy="allow" data-i18n="gpuAllow">允许</button>
+                  <button class="seg-btn" type="button" data-gpu-policy="require_free" data-i18n="gpuRequireFree">要求空闲卡</button>
+                </div>
+              </div>
+              <label class="policy-mini" id="minGpusField" hidden>
+                <span class="field-label" data-i18n="lblMinGpus">最少空闲卡</span>
+                <input class="field-input mono" id="dispatchMinGpus" type="number" min="1" max="16" value="1">
+              </label>
+              <label class="policy-mini">
+                <span class="field-label" data-i18n="lblTimeout">超时 (s)</span>
+                <input class="field-input mono" id="dispatchTimeout" type="number" min="10" max="1800" value="180">
+              </label>
+              <label class="check-field" id="waitField">
+                <input type="checkbox" id="dispatchWait">
+                <span data-i18n="lblWait">等待本轮回复</span>
+              </label>
+            </div>
+
+            <!-- 标准提示框 / Standard prompt input -->
+            <div id="standardPromptGroup">
+              <label class="field">
+                <span class="field-label" data-i18n="lblPrompt">协同指令</span>
+                <textarea class="field-textarea" id="dispatchPrompt" rows="4" placeholder="例如：只读检查当前仓库改动与测试缺口，列出问题与修复建议；禁止启动 GPU 任务。" data-i18n-placeholder="phPrompt"></textarea>
+              </label>
+            </div>
+
+            <!-- 跨模型复核输入组 / Cross-review inputs -->
+            <div id="reviewPromptGroup" hidden>
+              <div class="review-lock-note" data-i18n="reviewLockNote">
+                跨模型复核由后端强制锁定为 <strong>只读模式 + 禁止 GPU</strong>，确保审阅声部无法修改代码或抢占实验卡。
+              </div>
+              <label class="field">
+                <span class="field-label" data-i18n="lblReviewQuestion">复核焦点（问题或核查清单）</span>
+                <textarea class="field-textarea" id="reviewQuestion" rows="2" placeholder="例如：核查并发安全、路径越界与边界回归测试是否完整。" data-i18n-placeholder="phReviewQuestion"></textarea>
+              </label>
+              <label class="field">
+                <span class="field-label" data-i18n="lblReviewDiff">待审 Diff 或代码片段（可选）</span>
+                <textarea class="field-textarea mono" id="reviewDiff" rows="4" placeholder="粘贴 git diff 或关键代码段…" data-i18n-placeholder="phReviewDiff"></textarea>
+              </label>
+            </div>
+
+            <div class="composer-foot">
+              <div class="contract-preview" id="contractPreview"></div>
+              <button class="primary-btn" id="dispatchSubmitBtn" type="submit" data-i18n="btnDispatch">发送护栏指令</button>
+            </div>
+          </form>
+
+          <!-- 即时回执 / Immediate dispatch receipt -->
+          <div class="receipt-box" id="receiptBox" hidden></div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <!-- 主视图 2：派单账本 / View 2: Dispatch Audit Ledger -->
+  <main class="shell" id="viewLedger" hidden>
+    <section class="card">
+      <div class="card-head">
+        <div>
+          <p class="eyebrow" data-i18n="ledgerEyebrow">SQLITE AUDIT TRAIL</p>
+          <h2 class="card-title" data-i18n="ledgerTitle">跨 Agent 派单与护栏拦截账本</h2>
+        </div>
+        <div class="segmented small" id="ledgerFilters">
+          <button class="seg-btn is-active" type="button" data-status="" data-i18n="fltAll">全部</button>
+          <button class="seg-btn" type="button" data-status="completed" data-i18n="fltCompleted">已完成</button>
+          <button class="seg-btn" type="button" data-status="queued" data-i18n="fltQueued">已入队</button>
+          <button class="seg-btn" type="button" data-status="rejected" data-i18n="fltRejected">护栏拦截</button>
+          <button class="seg-btn" type="button" data-status="failed" data-i18n="fltFailed">失败</button>
+        </div>
+      </div>
+      <div class="ledger-list" id="ledgerList"></div>
+    </section>
+  </main>
+
+  <!-- 主视图 3：MCP 插件接入与 A2A 能力卡片 / View 3: Connect MCP & A2A -->
+  <main class="shell" id="viewConnect" hidden>
+    <div class="connect-grid">
+      <section class="card">
+        <div class="card-head">
+          <div>
+            <p class="eyebrow" data-i18n="mcpEyebrow">PRIMARY AGENT PLUGIN SURFACE</p>
+            <h2 class="card-title" data-i18n="mcpTitle">一键接入主交互 Agent (MCP)</h2>
+          </div>
+          <div class="segmented small" id="snippetClientTabs">
+            <button class="seg-btn is-active" type="button" data-client="antigravity">Antigravity</button>
+            <button class="seg-btn" type="button" data-client="codex">Codex</button>
+            <button class="seg-btn" type="button" data-client="claude">Claude Code</button>
+          </div>
+        </div>
+        <p class="prose-note" id="snippetHint"></p>
+        <div class="code-frame">
+          <div class="code-bar">
+            <span class="mono" id="snippetFormat">JSON</span>
+            <button class="subtle-btn" id="copySnippetBtn" type="button" data-i18n="btnCopy">复制配置</button>
+          </div>
+          <pre class="code-pre mono" id="snippetCode"></pre>
+        </div>
+        <div class="tool-catalog">
+          <h3 class="sub-heading" data-i18n="mcpToolsTitle">暴露给主 Agent 的 7 个受控 MCP 工具</h3>
+          <div class="tool-pills">
+            <span class="mono-chip">list_hosts_and_gpus</span>
+            <span class="mono-chip">list_adapters</span>
+            <span class="mono-chip">list_sessions</span>
+            <span class="mono-chip">peek_session</span>
+            <span class="mono-chip">dispatch_task</span>
+            <span class="mono-chip">await_dispatch</span>
+            <span class="mono-chip">cross_review</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <div>
+            <p class="eyebrow">A2A DISCOVERY CARD</p>
+            <h2 class="card-title" data-i18n="a2aTitle">/.well-known/agent-card.json</h2>
+          </div>
+          <button class="subtle-btn" id="copyCardBtn" type="button" data-i18n="btnCopyJson">复制 JSON</button>
+        </div>
+        <div class="a2a-summary" id="a2aSummary"></div>
+        <details class="raw-details">
+          <summary data-i18n="rawCardToggle">查看完整 Agent Card JSON</summary>
+          <pre class="code-pre mono" id="a2aRaw"></pre>
+        </details>
+      </section>
+    </div>
+
+    <section class="card meta-card">
+      <div class="meta-grid" id="metaStrip"></div>
+    </section>
+  </main>
+
+  <!-- 弹窗：添加主机 / Modal: Add Host -->
+  <dialog class="modal" id="addHostModal">
+    <form class="modal-card" id="addHostForm">
+      <div class="modal-head">
+        <div>
+          <p class="eyebrow" data-i18n="modalHostEyebrow">ZERO-DAEMON NODE</p>
+          <h3 class="card-title" data-i18n="modalHostTitle">添加主机节点</h3>
+        </div>
+        <button class="icon-btn" type="button" data-close-modal="addHostModal" aria-label="Close">×</button>
+      </div>
+      <div class="form-row cols-2">
+        <label class="field">
+          <span class="field-label" data-i18n="lblNodeName">节点名称 *</span>
+          <input class="field-input mono" name="name" required placeholder="gpu-lab">
+        </label>
+        <label class="field">
+          <span class="field-label" data-i18n="lblNodeKind">连接类型</span>
+          <select class="field-select" name="kind" id="newHostKind">
+            <option value="ssh">SSH Remote</option>
+            <option value="local">Local</option>
+          </select>
+        </label>
+      </div>
+      <div class="form-row cols-2">
+        <label class="field">
+          <span class="field-label" data-i18n="lblNodeLabel">显示名称</span>
+          <input class="field-input" name="label" placeholder="4×3090 Lab Server">
+        </label>
+        <label class="field" id="newHostSshField">
+          <span class="field-label" data-i18n="lblSshTarget">SSH Host 别名 *</span>
+          <input class="field-input mono" name="ssh_target" placeholder="gpu-server">
+        </label>
+      </div>
+      <div class="form-row cols-2">
+        <label class="field">
+          <span class="field-label" data-i18n="lblProxyUrl">远端代理（可选）</span>
+          <input class="field-input mono" name="proxy_url" placeholder="http://127.0.0.1:7890">
+        </label>
+        <label class="field">
+          <span class="field-label" data-i18n="lblPathPrefix">PATH 前缀（可选）</span>
+          <input class="field-input mono" name="path_prefix" placeholder="$HOME/.local/bin">
+        </label>
+      </div>
+      <label class="field">
+        <span class="field-label" data-i18n="lblAllowedRepos">允许访问的仓库根目录（逗号分隔）</span>
+        <input class="field-input mono" name="allowed_repos" placeholder="/home/user/projects, /data/user/runs">
+      </label>
+      <div class="modal-foot">
+        <button class="ghost-btn" type="button" data-close-modal="addHostModal" data-i18n="btnCancel">取消</button>
+        <button class="primary-btn" type="submit" data-i18n="btnSaveHost">保存节点</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- 弹窗：添加自定义 CLI 适配器 / Modal: Add Custom CLI Adapter -->
+  <dialog class="modal" id="addAdapterModal">
+    <form class="modal-card" id="addAdapterForm">
+      <div class="modal-head">
+        <div>
+          <p class="eyebrow" data-i18n="modalAdapterEyebrow">DECLARATIVE CLI VOICE</p>
+          <h3 class="card-title" data-i18n="modalAdapterTitle">添加自定义 Coding CLI 适配器</h3>
+        </div>
+        <button class="icon-btn" type="button" data-close-modal="addAdapterModal" aria-label="Close">×</button>
+      </div>
+      <div class="form-row cols-2">
+        <label class="field">
+          <span class="field-label" data-i18n="lblAdapterId">适配器标识 *</span>
+          <input class="field-input mono" name="name" required placeholder="opencode">
+        </label>
+        <label class="field">
+          <span class="field-label" data-i18n="lblAdapterLabel">显示名称</span>
+          <input class="field-input" name="label" placeholder="OpenCode">
+        </label>
+      </div>
+      <div class="form-row cols-2">
+        <label class="field">
+          <span class="field-label" data-i18n="lblBinary">可执行文件名 *</span>
+          <input class="field-input mono" name="binary" required placeholder="opencode">
+        </label>
+        <label class="field">
+          <span class="field-label" data-i18n="lblPromptMode">Prompt 输入方式</span>
+          <select class="field-select" name="prompt_mode">
+            <option value="stdin">stdin (推荐 / safer)</option>
+            <option value="arg">arg (CLI argument)</option>
+          </select>
+        </label>
+      </div>
+      <div class="form-row cols-2">
+        <label class="field">
+          <span class="field-label" data-i18n="lblRoArgs">只读参数（空格分隔）</span>
+          <input class="field-input mono" name="read_only_args" placeholder="run --read-only">
+        </label>
+        <label class="field">
+          <span class="field-label" data-i18n="lblWrArgs">写入参数（空格分隔）</span>
+          <input class="field-input mono" name="write_args" placeholder="run">
+        </label>
+      </div>
+      <div class="form-row cols-2">
+        <label class="field">
+          <span class="field-label" data-i18n="lblPromptFlag">Prompt Flag（可选）</span>
+          <input class="field-input mono" name="prompt_flag" placeholder="-p">
+        </label>
+        <label class="field">
+          <span class="field-label" data-i18n="lblCwdFlag">CWD Flag（可选）</span>
+          <input class="field-input mono" name="cwd_flag" placeholder="-C">
+        </label>
+      </div>
+      <label class="field">
+        <span class="field-label" data-i18n="lblDescription">简短说明</span>
+        <input class="field-input" name="description" placeholder="Custom headless coding CLI voice">
+      </label>
+      <div class="modal-foot">
+        <button class="ghost-btn" type="button" data-close-modal="addAdapterModal" data-i18n="btnCancel">取消</button>
+        <button class="primary-btn" type="submit" data-i18n="btnSaveAdapter">注册适配器</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="/assets/app.js" defer></script>
+</body>
+</html>

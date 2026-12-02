@@ -1,0 +1,15 @@
+# 只读调度使用计划模式 / Use plan mode for read-only dispatches.
+name: gemini-cli
+label: Gemini CLI
+category: coding
+binary: gemini
+probe_args: [--version]
+read_only_args: [--approval-mode, plan]
+write_args: [--approval-mode, auto_edit]
+cwd_flag: null
+prompt_mode: arg
+prompt_flag: --prompt
+supports_sessions: false
+description: Gemini CLI in headless mode.
+homepage: https://geminicli.com/
+env_passthrough: [GEMINI_API_KEY, GOOGLE_API_KEY, GOOGLE_APPLICATION_CREDENTIALS]

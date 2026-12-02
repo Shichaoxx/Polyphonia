@@ -1,0 +1,14 @@
+# 使用原生沙箱预设并从标准输入读取任务 / Use native sandbox presets and read the task from stdin.
+name: dsh
+label: DeepSeek Harness
+category: coding
+binary: dsh
+probe_args: [--version]
+read_only_args: [--profile, headless, --permission-mode, read-only, "-"]
+write_args: [--profile, headless, --permission-mode, workspace-write, "-"]
+cwd_flag: null
+prompt_mode: stdin
+supports_sessions: false
+description: DeepSeek Harness in headless mode.
+homepage: https://github.com/deepseek-ai/deepseek-harness
+env_passthrough: [DEEPSEEK_API_KEY]

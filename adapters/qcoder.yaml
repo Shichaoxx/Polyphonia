@@ -1,0 +1,15 @@
+# 适用于兼容 Qwen Code 参数的 qcoder 包装器 / Targets qcoder wrappers with Qwen Code-compatible flags.
+name: qcoder
+label: QCoder
+category: coding
+binary: qcoder
+probe_args: [--version]
+read_only_args: [--approval-mode, plan]
+write_args: [--approval-mode, auto-edit]
+cwd_flag: null
+prompt_mode: arg
+prompt_flag: --prompt
+supports_sessions: false
+description: Headless qcoder wrapper with Qwen Code-compatible flags.
+homepage: https://qwenlm.github.io/qwen-code-docs/
+env_passthrough: [DASHSCOPE_API_KEY, QWEN_API_KEY]

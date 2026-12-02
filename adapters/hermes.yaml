@@ -1,0 +1,15 @@
+# 只读任务只启用网页工具 / Only enable web tools for read-only tasks.
+name: hermes
+label: Hermes Agent
+category: agent
+binary: hermes
+probe_args: [--version]
+read_only_args: [chat, --oneshot, --toolsets, web]
+write_args: [chat, --oneshot]
+cwd_flag: null
+prompt_mode: arg
+prompt_flag: --query
+supports_sessions: false
+description: Hermes Agent in single-query mode.
+homepage: https://hermes-agent.nousresearch.com/
+env_passthrough: [OPENAI_API_KEY, OPENROUTER_API_KEY, HERMES_API_KEY]
