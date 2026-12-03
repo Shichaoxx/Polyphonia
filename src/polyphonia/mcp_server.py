@@ -25,7 +25,7 @@ POLICY = {
 }
 DISPATCH_PROPERTIES = {
     "host": STRING, "adapter": STRING, "cwd": STRING, "target_session": STRING,
-    "policy": POLICY, "wait": {"type": "boolean"},
+    "policy": POLICY, "wait": {"type": "boolean"}, "dry_run": {"type": "boolean"},
 }
 
 

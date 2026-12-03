@@ -18,6 +18,14 @@ class DictModel:
 
 
 @dataclass
+class GpuProcess(DictModel):
+    pid: int
+    user: str
+    memory_mb: int
+    mine: bool
+
+
+@dataclass
 class GpuInfo(DictModel):
     index: int
     name: str
@@ -25,6 +33,13 @@ class GpuInfo(DictModel):
     memory_total_mb: int
     utilization_pct: int
     is_free: bool
+    processes: list[GpuProcess] = field(default_factory=list)
+
+    @classmethod
+    def from_dict(cls, data: dict) -> Self:
+        gpu = super().from_dict(data)
+        gpu.processes = [GpuProcess.from_dict(item) if isinstance(item, dict) else item for item in gpu.processes]
+        return gpu
 
 
 @dataclass

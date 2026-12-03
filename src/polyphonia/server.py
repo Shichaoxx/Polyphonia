@@ -102,6 +102,8 @@ class ConsoleHandler(BaseHTTPRequestHandler):
     def _get(self, parts, query):
         hub = self.server.hub
         integer = lambda key, default: int(query.get(key, [default])[0])
+        if parts == ["api", "doctor"]:
+            return hub.doctor()
         if parts == ["api", "health"]:
             return {"ok": True, "version": __version__}
         if parts == ["api", "meta"]:

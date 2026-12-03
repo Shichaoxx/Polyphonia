@@ -50,7 +50,11 @@
       lblReviewDiff: "Diff 或代码片段（可选）",
       phReviewDiff: "粘贴 git diff 或相关代码…",
       btnDispatch: "发送",
+      btnDryRun: "预检",
       btnCrossReview: "发起复核",
+      doctorTitle: "环境诊断",
+      btnDoctor: "运行检查",
+      procMine: "本人",
       ledgerTitle: "派单记录",
       fltAll: "全部",
       fltCompleted: "已完成",
@@ -151,7 +155,11 @@
       lblReviewDiff: "Diff or snippet (optional)",
       phReviewDiff: "Paste git diff or code…",
       btnDispatch: "Send",
+      btnDryRun: "Dry run",
       btnCrossReview: "Run review",
+      doctorTitle: "Diagnostics",
+      btnDoctor: "Run check",
+      procMine: "you",
       ledgerTitle: "Dispatch history",
       fltAll: "All",
       fltCompleted: "Completed",
@@ -377,6 +385,12 @@
           const fillCls = g.is_free ? "is-free" : (pct >= 80 ? "is-full" : "is-busy");
           const usedG = (g.memory_used_mb / 1024).toFixed(1);
           const totalG = (g.memory_total_mb / 1024).toFixed(1);
+          const procs = Array.isArray(g.processes) ? g.processes : [];
+          const procHtml = procs.length ? `<div class="gpu-procs">${procs.map((p) => {
+            const label = p.mine ? t("procMine") : (p.user || "other").split(".")[0];
+            const memG = (p.memory_mb / 1024).toFixed(1);
+            return `<span class="proc-tag ${p.mine ? "is-mine" : ""}" title="PID ${esc(p.pid)} · ${esc(p.user)}">${esc(label)} · ${memG}G</span>`;
+          }).join("")}</div>` : "";
           return `
             <div class="gpu-row">
               <div class="gpu-meta">
@@ -385,6 +399,7 @@
               </div>
               <div class="gpu-bar"><div class="gpu-fill ${fillCls}" style="width:${pct}%"></div></div>
               <div class="gpu-meta"><span class="mono">${usedG} / ${totalG} GiB</span><span>${pct}% VRAM</span></div>
+              ${procHtml}
             </div>`;
         }).join("")}</div>`;
       } else if (host.reachable) {
@@ -600,10 +615,42 @@
     renderContractPreview();
   }
 
-  // 渲染派单回执 / Render dispatch receipt inline
+  // 渲染派单或预检回执 / Render dispatch or dry-run receipt inline
   function renderReceipt(record) {
     const box = $("receiptBox");
     box.hidden = false;
+    if (record.dry_run) {
+      const ok = Boolean(record.allowed);
+      const badge = ok
+        ? `<span class="badge is-sage">${esc(state.lang === "zh" ? "预检通过" : "Dry run passed")}</span>`
+        : `<span class="badge is-crimson">${esc(state.lang === "zh" ? "预检拦截" : "Dry run blocked")}</span>`;
+      const errBlock = record.error
+        ? `<pre class="receipt-pre mono" style="color:var(--crimson)">${esc(JSON.stringify(record.error, null, 2))}</pre>`
+        : "";
+      const previewBlock = record.guarded_prompt_preview
+        ? `<details class="ledger-details"><summary>${esc(state.lang === "zh" ? "查看将发送的护栏提示" : "Inspect guarded prompt")}</summary><pre class="receipt-pre mono">${esc(record.guarded_prompt_preview)}</pre></details>`
+        : "";
+      const freeInfo = record.free_gpus !== null && record.free_gpus !== undefined ? `<span>free_gpus: ${esc(record.free_gpus)}</span>` : "";
+      box.innerHTML = `
+        <div class="receipt-head">
+          <div class="session-badges">
+            ${badge}
+            <span class="badge is-mineral">${esc(record.adapter)}</span>
+            <span class="badge is-muted">${esc(record.host)}</span>
+          </div>
+          <span class="session-time">${esc(state.lang === "zh" ? "未执行 · 不写账本" : "Not executed")}</span>
+        </div>
+        <div class="ledger-meta mono">
+          <span>cwd: ${esc(record.cwd)}</span>
+          <span>mode: ${esc(record.policy && record.policy.mode)}</span>
+          <span>gpu: ${esc(record.policy && record.policy.gpu_policy)}</span>
+          ${freeInfo}
+        </div>
+        ${errBlock}
+        ${previewBlock}
+      `;
+      return;
+    }
     const errBlock = record.error
       ? `<pre class="receipt-pre mono" style="color:var(--crimson)">${esc(JSON.stringify(record.error, null, 2))}</pre>`
       : "";
@@ -1020,10 +1067,10 @@
       if (chip) $("dispatchCwd").value = chip.dataset.fillCwd;
     });
 
-    // 提交派单或跨模型复核 / Submit guarded dispatch or cross-review
-    $("dispatchForm").addEventListener("submit", async (ev) => {
-      ev.preventDefault();
+    // 提交派单、复核或预检 / Submit dispatch, cross-review, or dry-run
+    async function submitDispatch(dryRun) {
       const submitBtn = $("dispatchSubmitBtn");
+      const dryBtn = $("dispatchDryRunBtn");
       const host = $("dispatchHost").value;
       const adapter = $("dispatchAdapter").value;
       const cwd = $("dispatchCwd").value.trim();
@@ -1038,7 +1085,7 @@
       };
       if (repoScope) policy.repo_scope = repoScope;
 
-      const payload = { host, adapter, cwd, policy, wait: $("dispatchWait").checked };
+      const payload = { host, adapter, cwd, policy, wait: dryRun ? false : $("dispatchWait").checked, dry_run: Boolean(dryRun) };
       if (targetSession) payload.target_session = targetSession;
 
       let endpoint = "/api/dispatch";
@@ -1047,30 +1094,82 @@
         payload.question = $("reviewQuestion").value.trim();
         payload.diff = $("reviewDiff").value;
         if (!payload.question && !payload.diff.trim()) {
-          showToast(state.lang === "zh" ? "请填写复核焦点或粘贴待审 Diff" : "Provide a review question or diff");
+          showToast(state.lang === "zh" ? "请填写复核焦点或粘贴代码片段" : "Provide a focus or diff");
           return;
         }
       } else {
         payload.prompt = $("dispatchPrompt").value.trim();
         if (!payload.prompt) {
-          showToast(state.lang === "zh" ? "请输入协同指令" : "Enter an instruction");
+          showToast(state.lang === "zh" ? "请输入任务内容" : "Enter a prompt");
           return;
         }
       }
 
       submitBtn.disabled = true;
+      dryBtn.disabled = true;
       try {
         const record = await api(endpoint, { method: "POST", body: payload });
         renderReceipt(record);
-        state.overview.recent_dispatches = [record, ...(state.overview.recent_dispatches || [])];
-        renderLedger();
-        showToast(record.status === "rejected"
-          ? (state.lang === "zh" ? "已被安全护栏拦截" : "Blocked by guardrail")
-          : (state.lang === "zh" ? `派单状态：${record.status}` : `Dispatch ${record.status}`));
+        if (!record.dry_run) {
+          state.overview.recent_dispatches = [record, ...(state.overview.recent_dispatches || [])];
+          renderLedger();
+          showToast(record.status === "rejected"
+            ? (state.lang === "zh" ? "策略已拦截" : "Blocked by policy")
+            : (state.lang === "zh" ? `状态：${record.status}` : `Status: ${record.status}`));
+        } else {
+          showToast(record.allowed
+            ? (state.lang === "zh" ? "预检通过" : "Dry run passed")
+            : (state.lang === "zh" ? "预检未通过" : "Dry run blocked"));
+        }
       } catch (err) {
         showToast(err.message);
       } finally {
         submitBtn.disabled = false;
+        dryBtn.disabled = false;
+      }
+    }
+
+    $("dispatchForm").addEventListener("submit", (ev) => {
+      ev.preventDefault();
+      submitDispatch(false);
+    });
+    $("dispatchDryRunBtn").addEventListener("click", () => submitDispatch(true));
+
+    // 运行环境诊断 / Run diagnostics
+    $("runDoctorBtn").addEventListener("click", async () => {
+      const btn = $("runDoctorBtn");
+      const box = $("doctorResult");
+      btn.disabled = true;
+      try {
+        const report = await api("/api/doctor");
+        box.hidden = false;
+        const hostsHtml = (report.hosts || []).map((h) => {
+          const avail = Object.entries(h.adapters || {}).filter(([, v]) => v && v.available).map(([k]) => k).join(", ") || "—";
+          return `
+            <div class="doctor-row">
+              <div class="session-badges">
+                <span class="dot ${h.reachable ? "is-sage" : "is-crimson"}"></span>
+                <strong>${esc(h.name)}</strong>
+                <span class="mono" style="color:var(--ink-muted)">Python ${esc(h.python_version || "?")} · ${esc(h.free_gpu_count)}/${esc(h.gpu_count)} GPU</span>
+              </div>
+              <span class="mono" style="color:var(--ink-secondary)">${esc(avail)}</span>
+            </div>`;
+        }).join("");
+        const mcpHtml = Object.entries(report.mcp_clients || {}).map(([name, info]) =>
+          `<span class="badge ${info && info.registered ? "is-sage" : "is-muted"}">MCP ${esc(name)}: ${info && info.registered ? "ok" : "—"}</span>`
+        ).join("");
+        box.innerHTML = `
+          <div class="session-badges">
+            <span class="badge ${report.ok ? "is-sage" : "is-crimson"}">${report.ok ? "OK" : "CHECK"}</span>
+            <span class="badge is-muted">Python ${esc(report.python && report.python.version)}</span>
+            <span class="badge ${report.ledger && report.ledger.writable ? "is-sage" : "is-crimson"}">Ledger</span>
+            ${mcpHtml}
+          </div>
+          ${hostsHtml}`;
+      } catch (err) {
+        showToast(err.message);
+      } finally {
+        btn.disabled = false;
       }
     });
 

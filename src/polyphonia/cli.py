@@ -30,6 +30,7 @@ def _parser():
     parser = argparse.ArgumentParser(prog="polyphonia", parents=[common])
     commands = parser.add_subparsers(dest="command", required=True)
 
+    commands.add_parser("doctor", parents=[common], help="Check host, ledger, and MCP setup")
     hosts = commands.add_parser("hosts", parents=[common], help="List configured hosts")
     hosts.add_argument("--probe", action="store_true")
     gpus = commands.add_parser("gpus", parents=[common], help="Check GPU availability")
@@ -50,6 +51,7 @@ def _parser():
         task.add_argument("--adapter", default="codex")
         task.add_argument("--cwd", default=str(Path.cwd()))
         task.add_argument("--target-session")
+        task.add_argument("--dry-run", action="store_true", help="Check policy without dispatching")
         task.add_argument("--wait", action="store_true")
         _policy_options(task)
         if name == "dispatch":
@@ -74,6 +76,8 @@ def _parser():
 
 def _run(hub, args):
     command = args.command
+    if command == "doctor":
+        return hub.doctor()
     if command == "hosts":
         return hub.list_hosts(probe=args.probe)
     if command == "gpus":
@@ -91,7 +95,7 @@ def _run(hub, args):
         ) if getattr(args, key) is not None}
         options = {
             "host": args.host, "adapter": args.adapter, "cwd": args.cwd, "policy": policy,
-            "target_session": args.target_session, "wait": args.wait,
+            "target_session": args.target_session, "wait": args.wait, "dry_run": args.dry_run,
         }
         if command == "dispatch":
             return hub.dispatch_task(**options, prompt=args.prompt if args.prompt is not None else sys.stdin.read())
@@ -128,11 +132,27 @@ def main(argv=None):
         print(f"polyphonia: {exc}", file=sys.stderr)
         return 1
     if output is not None:
-        if isinstance(output, str) and not getattr(args, "json", False):
+        if args.command == "doctor" and not getattr(args, "json", False):
+            print("Polyphonia doctor —", "OK" if output["ok"] else "attention required")
+            print("Python", output["python"]["version"])
+            config = output["config"]
+            print("Config", config["path"], "(loaded)" if config["exists"] else "(defaults)",
+                  f"— {config['host_count']} hosts, {config['enabled_adapters']} enabled adapters")
+            print("Ledger", output["ledger"]["path"], "writable" if output["ledger"]["writable"] else "unwritable")
+            for host in output["hosts"]:
+                available = [name for name, probe in host["adapters"].items() if probe.get("available")]
+                print(f"{host['name']} ({host['kind']}): {host['detail']}, Python {host['python_version'] or 'unknown'}, "
+                      f"{host['free_gpu_count']}/{host['gpu_count']} GPUs free")
+                if host["reachable"]:
+                    print("  Available adapters:", ", ".join(available) or "none")
+            for client, state in output["mcp_clients"].items():
+                print(f"MCP {client}: {'registered' if state['registered'] else 'missing'}")
+        elif isinstance(output, str) and not getattr(args, "json", False):
             print(output)
         else:
             print(json.dumps(output, ensure_ascii=False, indent=2))
-    return int(isinstance(output, dict) and output.get("status") in ("failed", "rejected", "aborted"))
+    return int(isinstance(output, dict) and (output.get("ok") is False or output.get("allowed") is False
+                                              or output.get("status") in ("failed", "rejected", "aborted")))
 
 
 if __name__ == "__main__":

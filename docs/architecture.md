@@ -62,12 +62,12 @@ Every dispatch passes `PolyphoniaHub.dispatch_task` before invoking any driver:
 
 ### REST API (`127.0.0.1:7842`)
 
-- `GET /api/health`, `GET /api/meta`, `GET /api/overview`
+- `GET /api/health`, `GET /api/meta`, `GET /api/doctor`, `GET /api/overview`
 - `GET/POST /api/hosts`, `DELETE /api/hosts/{name}`, `POST /api/hosts/{name}/probe`
-- `GET/POST /api/adapters`, `POST /api/adapters/{name}/toggle`
+- `GET/POST /api/adapters`, `DELETE /api/adapters/{name}`, `POST /api/adapters/{name}/toggle`
 - `GET /api/sessions?host=&adapter=&limit=`
 - `GET /api/sessions/{host}/{adapter}/{session_id}/peek?tail=6`
-- `POST /api/dispatch`, `POST /api/cross-review`
+- `POST /api/dispatch`, `POST /api/cross-review` (both support `"dry_run": true`)
 - `GET /api/dispatches`, `GET /api/dispatches/{dispatch_id}`
 - `GET /api/snippets?client=antigravity|codex|claude`
 - `GET /.well-known/agent-card.json`

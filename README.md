@@ -47,10 +47,21 @@ Open `http://127.0.0.1:7842`.
 # Launch the local console (defaults to local host + 9 built-in adapters)
 polyphonia ui
 
-# Inspect hosts, GPUs, and sessions from the terminal
+# Inspect hosts, GPUs (with process owners), and sessions from the terminal
+polyphonia doctor
 polyphonia hosts --probe
 polyphonia gpus
 polyphonia sessions
+
+# Simulate a policy check before running anything
+polyphonia dispatch \
+  --host gpu-lab \
+  --adapter codex \
+  --cwd /srv/projects/eval-suite \
+  --gpu-policy require_free \
+  --min-free-gpus 2 \
+  --dry-run \
+  "Run evaluation sweep"
 
 # Request a read-only cross-model review
 polyphonia cross-review \

@@ -11,7 +11,7 @@ import subprocess
 import time
 from dataclasses import dataclass
 
-from .models import GpuInfo, HostConfig
+from .models import GpuInfo, GpuProcess, HostConfig
 
 # 引导程序兼容 Python 3.8，程序和数据均来自标准输入 / Python 3.8 bootstrap receives code and data over stdin.
 PYTHON_BOOTSTRAP = (
@@ -20,10 +20,43 @@ PYTHON_BOOTSTRAP = (
     "exec(compile(data['script'],'<polyphonia>','exec'),"
     "{'__name__':'__main__','PAYLOAD':data['payload']})"
 )
-GPU_QUERY = [
+LEGACY_GPU_QUERY = [
     "nvidia-smi", "--query-gpu=index,name,memory.used,memory.total,utilization.gpu",
     "--format=csv,noheader,nounits",
 ]
+GPU_QUERY = [LEGACY_GPU_QUERY[0], LEGACY_GPU_QUERY[1] + ",uuid", LEGACY_GPU_QUERY[2]]
+
+# 在目标主机解析 PID 的所有者，只传回必要字段 / Resolve PID ownership on the target and return only the required fields.
+GPU_PROCESSES = """
+import csv
+import io
+import json
+import os
+import pwd
+import subprocess
+
+result = subprocess.run(
+    ["nvidia-smi", "--query-compute-apps=gpu_uuid,pid,used_memory", "--format=csv,noheader,nounits"],
+    stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=5, check=True,
+)
+groups = {}
+for row in csv.reader(io.StringIO(result.stdout), skipinitialspace=True):
+    if len(row) != 3:
+        continue
+    uuid, raw_pid, raw_memory = row
+    try:
+        pid, memory = int(raw_pid), int(raw_memory)
+        uid = os.stat("/proc/%d" % pid).st_uid
+    except (OSError, ValueError):
+        continue
+    try:
+        user = pwd.getpwuid(uid).pw_name
+    except KeyError:
+        user = str(uid)
+    groups.setdefault(uuid.strip(), []).append(dict(pid=pid, user=user, memory_mb=memory, mine=uid == os.getuid()))
+print(json.dumps(groups))
+"""
+PYTHON_VERSION = "import json, platform\nprint(json.dumps(platform.python_version()))"
 CSRF_ENV = "ANTIGRAVITY_CSRF_TOKEN"
 
 
@@ -91,19 +124,33 @@ class LocalTransport:
 
     def probe_gpus(self) -> list[GpuInfo]:
         result = self.run(GPU_QUERY, timeout=10)
+        if result.returncode and result.returncode != 127:
+            result = self.run(LEGACY_GPU_QUERY, timeout=10)
         if result.returncode:
             return []
         gpus = []
+        by_uuid = {}
         for row in csv.reader(io.StringIO(result.stdout), skipinitialspace=True):
-            if len(row) != 5:
+            if len(row) not in (5, 6):
                 continue
-            index, name, used, total, utilization = (item.strip() for item in row)
+            index, name, used, total, utilization = (item.strip() for item in row[:5])
             try:
                 index, used, total, utilization = map(int, (index, used, total, utilization))
             except ValueError:
                 # 跳过驱动未报告指标的卡 / Skip devices with unavailable metrics.
                 continue
             gpus.append(GpuInfo(index, name, used, total, utilization, used <= 1024 and utilization <= 10))
+            if len(row) == 6:
+                by_uuid[row[5].strip()] = gpus[-1]
+        if by_uuid:
+            try:
+                groups = self.run_python(GPU_PROCESSES, timeout=8)
+                for uuid, gpu in by_uuid.items():
+                    gpu.processes = [GpuProcess.from_dict(item) for item in groups.get(uuid, [])]
+            except (OSError, RuntimeError, TypeError, ValueError, AttributeError):
+                # 进程可见性受限时仍保留显卡指标 / Keep device metrics when process inspection is unavailable.
+                for gpu in gpus:
+                    gpu.processes = []
         return gpus
 
     def check_reachable(self) -> tuple[bool, int, str]:

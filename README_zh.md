@@ -47,10 +47,21 @@ polyphonia ui --demo
 # 启动本地控制台（无配置文件时默认启用本机与 9 个内置适配器）
 polyphonia ui
 
-# 命令行查看主机、GPU 与会话
+# 命令行环境诊断与查看主机、GPU（含进程归属）与会话
+polyphonia doctor
 polyphonia hosts --probe
 polyphonia gpus
 polyphonia sessions
+
+# 派单前先做策略预检（不真正执行、不写记录）
+polyphonia dispatch \
+  --host gpu-lab \
+  --adapter codex \
+  --cwd /srv/projects/eval-suite \
+  --gpu-policy require_free \
+  --min-free-gpus 2 \
+  --dry-run \
+  "Run evaluation sweep"
 
 # 发起只读代码复核（强制只读 + 禁用 GPU）
 polyphonia cross-review \

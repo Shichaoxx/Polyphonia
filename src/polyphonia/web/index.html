@@ -231,7 +231,10 @@
 
             <div class="composer-foot">
               <div class="contract-preview" id="contractPreview"></div>
-              <button class="primary-btn" id="dispatchSubmitBtn" type="submit" data-i18n="btnDispatch">发送</button>
+              <div class="composer-actions">
+                <button class="ghost-btn" id="dispatchDryRunBtn" type="button" data-i18n="btnDryRun">预检</button>
+                <button class="primary-btn" id="dispatchSubmitBtn" type="submit" data-i18n="btnDispatch">发送</button>
+              </div>
             </div>
           </form>
 
@@ -306,7 +309,12 @@
     </div>
 
     <section class="card meta-card">
+      <div class="card-head" style="margin-bottom:12px">
+        <h2 class="card-title" data-i18n="doctorTitle">环境诊断</h2>
+        <button class="subtle-btn" id="runDoctorBtn" type="button" data-i18n="btnDoctor">运行检查</button>
+      </div>
       <div class="meta-grid" id="metaStrip"></div>
+      <div class="doctor-box" id="doctorResult" hidden></div>
     </section>
   </main>
 

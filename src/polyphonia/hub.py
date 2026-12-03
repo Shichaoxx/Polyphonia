@@ -2,21 +2,25 @@
 
 import json
 import logging
+import platform
 import shutil
+import sys
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import datetime, timezone
+from pathlib import Path
 from threading import RLock
 from uuid import uuid4
 
 from .config import load_config, parse_adapter, parse_host, save_config
+from .diagnostics import ledger_writable, mcp_clients
 from .drivers.antigravity import AntigravityDriver
 from .drivers.codex import CodexDriver
 from .drivers.generic_cli import GenericCliDriver
-from .guardrails import GuardrailViolation, normalize_path, scope_roots, validate_gpus, validate_scope
+from .guardrails import GuardrailViolation, format_guarded_prompt, normalize_path, scope_roots, validate_gpus, validate_scope
 from .models import DispatchPolicy, DispatchRecord
 from .store import DispatchStore
-from .transport import LocalTransport, SshTransport
+from .transport import PYTHON_VERSION, LocalTransport, SshTransport
 
 LOG = logging.getLogger(__name__)
 
@@ -127,6 +131,43 @@ class PolyphoniaHub:
                     reports[spec.name] = {"available": False, "detail": str(exc)}
         return {**info, "adapters": reports}
 
+    def doctor(self):
+        with self._config_lock:
+            config = self.config
+            names = [host.name for host in config.hosts.values() if host.enabled]
+
+        def inspect(name):
+            host = config.hosts[name]
+            try:
+                info = self.probe_host(name)
+            except (OSError, RuntimeError, ValueError) as exc:
+                info = {"reachable": False, "latency_ms": None, "detail": str(exc), "adapters": {}, "gpus": []}
+            version = None
+            if info["reachable"]:
+                try:
+                    version = self._transport_factory(host).run_python(
+                        PYTHON_VERSION, timeout=5)
+                except (OSError, RuntimeError, ValueError):
+                    version = None
+            cards = info["gpus"]
+            return {"name": name, "kind": host.kind, "reachable": info["reachable"], "latency_ms": info["latency_ms"],
+                    "detail": info["detail"], "python_version": version, "gpu_count": len(cards),
+                    "free_gpu_count": sum(card["is_free"] for card in cards), "adapters": info["adapters"]}
+
+        with ThreadPoolExecutor(max_workers=min(8, len(names)) or 1) as pool:
+            hosts = list(pool.map(inspect, names))
+        supported = sys.version_info >= (3, 11)
+        writable = ledger_writable(self.store.path)
+        home = config.path.parent if getattr(self, "demo_mode", False) else Path.home()
+        return {
+            "python": {"version": platform.python_version(), "supported": supported},
+            "config": {"path": str(config.path), "exists": config.path.is_file(), "host_count": len(config.hosts),
+                       "enabled_adapters": sum(adapter.enabled for adapter in config.adapters.values())},
+            "ledger": {"path": str(self.store.path), "writable": writable},
+            "hosts": hosts, "mcp_clients": mcp_clients(home),
+            "ok": supported and writable and all(host["reachable"] for host in hosts),
+        }
+
     def list_adapters(self):
         with self._config_lock:
             return [spec.to_dict() for spec in self.config.adapters.values()]
@@ -220,19 +261,24 @@ class PolyphoniaHub:
             validate_scope(real_host, cwd, real_policy)
         return cwd
 
-    def dispatch_task(self, host, adapter, cwd, prompt, policy=None, target_session=None, wait=False):
+    def dispatch_task(self, host, adapter, cwd, prompt, policy=None, target_session=None, wait=False, dry_run: bool = False):
         if not all(isinstance(value, str) for value in (host, adapter, cwd)):
             raise ValueError("host, adapter, and cwd must be strings")
         if target_session is not None and (not isinstance(target_session, str) or not target_session):
             raise ValueError("target_session must be a non-empty string")
         if not isinstance(prompt, str) or not prompt.strip() or "\0" in prompt:
             raise ValueError("prompt must be a non-empty string without NUL characters")
+        if type(dry_run) is not bool:
+            raise ValueError("dry_run must be a boolean")
         if type(wait) is not bool:
             raise ValueError("wait must be a boolean")
         policy = self._policy(policy)
         created = now()
         record = DispatchRecord(uuid4().hex, created, created, host, adapter, target_session, cwd, prompt[:240], policy)
-        self.store.create(record)
+        host_config = None
+        free_gpus = None
+        if not dry_run:
+            self.store.create(record)
         try:
             host_config, driver, transport = self._target(host, adapter)
             cwd = self._prepare_path(host_config, transport, cwd, policy)
@@ -246,15 +292,29 @@ class PolyphoniaHub:
                 if cwd != target_cwd:
                     raise GuardrailViolation("session_cwd_mismatch", "Live session working directory differs from the requested directory")
             if policy.gpu_policy == "require_free":
-                validate_gpus(policy, transport.probe_gpus())
-            record.metadata["started_at"] = now()
-            result = driver.dispatch(transport, host, prompt, cwd, policy, target_session)
-            self._apply_result(record, result)
+                cards = transport.probe_gpus()
+                free_gpus = sum(card.is_free for card in cards)
+                validate_gpus(policy, cards)
+            if not dry_run:
+                record.metadata["started_at"] = now()
+                result = driver.dispatch(transport, host, prompt, cwd, policy, target_session)
+                self._apply_result(record, result)
         except GuardrailViolation as exc:
             record.status, record.error = "rejected", exc.to_dict()
         except (KeyError, TypeError, ValueError, OSError, RuntimeError) as exc:
             record.status = "failed"
             record.error = {"code": "dispatch_failed", "detail": str(exc)}
+        if dry_run:
+            preview = ""
+            if host_config is not None:
+                try:
+                    preview = format_guarded_prompt(prompt, policy, host_config, cwd)[:2048]
+                except (KeyError, TypeError, ValueError):
+                    # 无法格式化无效策略时保留验证错误 / Preserve the validation error for an unformattable policy.
+                    preview = ""
+            return {"dry_run": True, "allowed": record.error is None, "host": host, "adapter": adapter,
+                    "cwd": cwd, "target_session": target_session, "policy": policy.to_dict(),
+                    "free_gpus": free_gpus, "guarded_prompt_preview": preview, "error": record.error}
         record.updated_at = now()
         record = self.store.update(record, expected_status="pending")
         if wait and record.status == "queued":
@@ -295,7 +355,7 @@ class PolyphoniaHub:
         record.updated_at = now()
         return self.store.update(record, expected_status="queued").to_dict()
 
-    def cross_review(self, host, adapter, cwd, diff="", question="", policy=None, target_session=None, wait=False):
+    def cross_review(self, host, adapter, cwd, diff="", question="", policy=None, target_session=None, wait=False, dry_run: bool = False):
         if not isinstance(diff, str) or not isinstance(question, str) or not (diff.strip() or question.strip()):
             raise ValueError("Supply a diff or a review question")
         policy = replace(self._policy(policy), mode="read_only", gpu_policy="forbid", min_free_gpus=0)
@@ -305,7 +365,7 @@ class PolyphoniaHub:
             "State when you have no findings and identify any verification gaps.\n\n"
             f"Review question:\n{question}\n\nProposed diff:\n{diff}"
         )
-        return self.dispatch_task(host, adapter, cwd, prompt, policy, target_session, wait)
+        return self.dispatch_task(host, adapter, cwd, prompt, policy, target_session, wait, dry_run=dry_run)
 
     def list_dispatches(self, limit=50):
         return [record.to_dict() for record in self.store.list_recent(limit)]

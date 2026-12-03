@@ -10,7 +10,8 @@ from .config import save_config
 from .drivers.base import AgentDriver
 from .guardrails import scope_roots
 from .hub import REALPATHS, PolyphoniaHub
-from .models import AgentSession, GpuInfo, HostConfig
+from .transport import PYTHON_VERSION
+from .models import AgentSession, GpuInfo, GpuProcess, HostConfig
 
 WORK = "~/workspace/polyphonia"
 WEB = "~/workspace/web-console"
@@ -59,10 +60,14 @@ class DemoTransport:
         if self.host.name != "gpu-lab":
             return []
         readings = [(16820, 96), (12390, 84), (96, 0), (19140, 99)]
-        return [GpuInfo(i, "NVIDIA GeForce RTX 3090", used, 24576, util, used <= 1024 and util <= 10)
+        processes = [[GpuProcess(4102, "demo", 16820, True)], [GpuProcess(4103, "demo", 12390, True)],
+                     [], [GpuProcess(5710, "labmate", 19140, False)]]
+        return [GpuInfo(i, "NVIDIA GeForce RTX 3090", used, 24576, util, used <= 1024 and util <= 10, processes[i])
                 for i, (used, util) in enumerate(readings)]
 
-    def run_python(self, script, payload):
+    def run_python(self, script, payload=None, timeout=20):
+        if script == PYTHON_VERSION:
+            return "3.11.0"
         if script != REALPATHS:
             raise ValueError("Demo transport only supports virtual path resolution")
         return [posixpath.normpath(path) for path in payload]
