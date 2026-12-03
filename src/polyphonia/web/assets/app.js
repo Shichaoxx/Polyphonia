@@ -9,6 +9,11 @@
       navLedger: "记录",
       navConnect: "接入",
       btnRefresh: "刷新",
+      btnAuto: "自动",
+      offlineMsg: "本地服务未响应，请确认 polyphonia ui 正在运行。",
+      btnRetry: "重试连接",
+      stRunning: "运行中",
+      stIdle: "空闲",
       hostsTitle: "主机",
       btnAddHost: "+ 添加",
       voicesTitle: "适配器",
@@ -114,6 +119,11 @@
       navLedger: "History",
       navConnect: "Connect",
       btnRefresh: "Refresh",
+      btnAuto: "Auto",
+      offlineMsg: "Local server is unreachable. Make sure `polyphonia ui` is running.",
+      btnRetry: "Retry",
+      stRunning: "Running",
+      stIdle: "Idle",
       hostsTitle: "Hosts",
       btnAddHost: "+ Add",
       voicesTitle: "Adapters",
@@ -227,8 +237,11 @@
     selectedHost: "",
     sessionHostFilter: "",
     sessionAdapterFilter: "",
+    sessionStatusFilter: "",
     sessionSearch: "",
     showAllSessions: false,
+    autoRefresh: false,
+    autoRefreshTimer: null,
     activePeek: null,
     composerMode: "dispatch",
     policyMode: "read_only",
@@ -251,6 +264,93 @@
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;")
       .replace(/'/g, "&#39;");
+  }
+
+  // 安全轻量 Markdown 渲染（先全量 HTML 转义防 XSS）/ XSS-safe minimal Markdown formatter
+  function formatInlineMd(raw) {
+    let s = esc(raw);
+    const codes = [];
+    s = s.replace(/`([^`\n]+)`/g, (_, code) => {
+      const idx = codes.length;
+      codes.push(`<code>${code}</code>`);
+      return `\u0000CODE${idx}\u0000`;
+    });
+    s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+    s = s.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, label, href) => {
+      if (/^https?:\/\//i.test(href)) {
+        return `<a class="md-link" href="${href}" target="_blank" rel="noopener noreferrer">${label}</a>`;
+      }
+      return `<span class="md-link" title="${href}">${label}</span>`;
+    });
+    s = s.replace(/\u0000CODE(\d+)\u0000/g, (_, idx) => codes[Number(idx)] || "");
+    return s;
+  }
+
+  function renderSafeMarkdown(text) {
+    const src = String(text ?? "").replace(/\r\n/g, "\n");
+    const blocks = src.split(/(```[\s\S]*?```)/g);
+    const out = [];
+    for (const block of blocks) {
+      if (block.startsWith("```") && block.endsWith("```") && block.length >= 6) {
+        const inner = block.slice(3, -3).replace(/^[a-zA-Z0-9_-]*\n/, "");
+        out.push(`<pre class="md-code"><code>${esc(inner.trimEnd())}</code></pre>`);
+        continue;
+      }
+      const lines = block.split("\n");
+      let inList = false;
+      let para = [];
+      const flushPara = () => {
+        if (para.length) {
+          out.push(`<p>${para.map(formatInlineMd).join("<br>")}</p>`);
+          para = [];
+        }
+      };
+      const closeList = () => {
+        if (inList) {
+          out.push("</ul>");
+          inList = false;
+        }
+      };
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (!trimmed) {
+          flushPara();
+          closeList();
+          continue;
+        }
+        const headMatch = trimmed.match(/^#{1,4}\s+(.+)$/);
+        if (headMatch) {
+          flushPara();
+          closeList();
+          out.push(`<h4>${formatInlineMd(headMatch[1])}</h4>`);
+          continue;
+        }
+        const listMatch = trimmed.match(/^[-*]\s+(.+)$/);
+        if (listMatch) {
+          flushPara();
+          if (!inList) {
+            out.push("<ul>");
+            inList = true;
+          }
+          out.push(`<li>${formatInlineMd(listMatch[1])}</li>`);
+          continue;
+        }
+        closeList();
+        para.push(line);
+      }
+      flushPara();
+      closeList();
+    }
+    return `<div class="turn-md">${out.join("") || "<p>—</p>"}</div>`;
+  }
+
+  async function copyText(text, label) {
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast(label || t("copied"));
+    } catch {
+      showToast(state.lang === "zh" ? "复制失败" : "Copy failed");
+    }
   }
 
   function showToast(message) {
@@ -523,6 +623,7 @@
     const sessions = (state.overview.sessions || []).filter((s) => {
       if (state.sessionHostFilter && s.host !== state.sessionHostFilter) return false;
       if (state.sessionAdapterFilter && s.adapter !== state.sessionAdapterFilter) return false;
+      if (state.sessionStatusFilter && s.status !== state.sessionStatusFilter) return false;
       if (query) {
         const hay = `${s.title} ${s.cwd} ${s.session_id} ${s.host} ${s.adapter}`.toLowerCase();
         if (!hay.includes(query)) return false;
@@ -536,9 +637,9 @@
       return;
     }
 
-    const limit = state.showAllSessions || query ? sessions.length : 6;
+    const limit = state.showAllSessions || query || state.sessionStatusFilter ? sessions.length : 6;
     const visible = sessions.slice(0, limit);
-    if (sessions.length > 6 && !query) {
+    if (sessions.length > 6 && !query && !state.sessionStatusFilter) {
       $("sessionsMore").hidden = false;
       $("toggleAllSessionsBtn").textContent = state.showAllSessions
         ? (state.lang === "zh" ? "收起会话列表" : "Show fewer sessions")
@@ -551,7 +652,7 @@
       const isActive = state.activePeek && state.activePeek.session_id === s.session_id && state.activePeek.host === s.host;
       const shortId = s.session_id.length > 14 ? `${s.session_id.slice(0, 8)}…${s.session_id.slice(-4)}` : s.session_id;
       return `
-        <article class="session-card ${isActive ? "is-active-peek" : ""}">
+        <article class="session-card ${isActive ? "is-active-peek" : ""}" data-card-host="${esc(s.host)}" data-card-adapter="${esc(s.adapter)}" data-card-id="${esc(s.session_id)}">
           <div class="session-top">
             <div class="session-badges">
               <span class="badge is-mineral">${esc(s.adapter)}</span>
@@ -563,7 +664,7 @@
           <h3 class="session-title" title="${esc(s.title)}">${esc(s.title || s.session_id)}</h3>
           <div class="session-path mono" title="${esc(s.cwd || "—")}">${esc(s.cwd || "—")}</div>
           <div class="session-foot">
-            <span class="mono" style="color:var(--ink-muted)" title="${esc(s.session_id)}">${esc(shortId)}</span>
+            <button class="copy-id-btn mono" type="button" data-copy-id="${esc(s.session_id)}" title="${esc(s.session_id)}">${esc(shortId)}</button>
             <div class="session-actions">
               <button class="subtle-btn" type="button" data-peek-host="${esc(s.host)}" data-peek-adapter="${esc(s.adapter)}" data-peek-id="${esc(s.session_id)}">${esc(t("peek"))}</button>
               <button class="subtle-btn" type="button" data-target-host="${esc(s.host)}" data-target-adapter="${esc(s.adapter)}" data-target-id="${esc(s.session_id)}" data-target-cwd="${esc(s.cwd || "")}">${esc(t("target"))}</button>
@@ -787,23 +888,32 @@
     if (state.view === "connect") renderConnect();
   }
 
-  async function refreshOverview() {
-    $("refreshBtn").classList.add("is-spinning");
+  function setConnectionStatus(online) {
+    $("offlineBanner").hidden = online;
+    const dot = $("healthDot");
+    dot.classList.toggle("is-sage", online);
+    dot.classList.toggle("is-crimson", !online);
+  }
+
+  async function refreshOverview(silent = false) {
+    if (!silent) $("refreshBtn").classList.add("is-spinning");
     try {
       const [health, overview, meta] = await Promise.all([
         api("/api/health"),
         api("/api/overview"),
         api("/api/meta").catch(() => null),
       ]);
+      setConnectionStatus(true);
       state.meta = meta || state.meta;
       const isDemo = Boolean(meta && meta.demo);
       $("versionTag").textContent = isDemo ? `v${health.version} · Demo` : `v${health.version}`;
       state.overview = overview;
       renderAll();
     } catch (err) {
-      showToast(err.message);
+      setConnectionStatus(false);
+      if (!silent) showToast(err.message);
     } finally {
-      $("refreshBtn").classList.remove("is-spinning");
+      if (!silent) $("refreshBtn").classList.remove("is-spinning");
     }
   }
 
@@ -843,7 +953,7 @@
                 <span class="badge ${cls}">${esc(kind)}</span>
                 <span class="session-time">${esc(formatRelative(turn.timestamp))}</span>
               </div>
-              <pre class="turn-body">${esc(msg)}</pre>
+              ${renderSafeMarkdown(msg)}
             </div>`;
         }).join("");
         // 默认滚到底部，直接呈现最新一轮回复 / Scroll to bottom to surface the latest turn immediately
@@ -852,9 +962,16 @@
       renderSessions();
       drawer.scrollIntoView({ behavior: "smooth", block: "nearest" });
     } catch (err) {
-      $("peekTitle").textContent = "Peek failed";
+      setConnectionStatus(false);
+      $("peekTitle").textContent = state.lang === "zh" ? "读取失败" : "Peek failed";
       $("peekTurns").innerHTML = `<div class="empty-hint" style="color:var(--crimson)">${esc(err.message)}</div>`;
     }
+  }
+
+  function closePeek() {
+    $("peekDrawer").hidden = true;
+    state.activePeek = null;
+    renderSessions();
   }
 
   function targetSessionInComposer(host, adapter, sessionId, cwd) {
@@ -864,8 +981,14 @@
     if (cwd) $("dispatchCwd").value = cwd;
     renderCwdChips();
     syncComposerUi();
-    $("composerCard").scrollIntoView({ behavior: "smooth", block: "start" });
-    showToast(state.lang === "zh" ? `已锁定会话 ${sessionId.slice(0, 10)}…` : `Targeted session ${sessionId.slice(0, 10)}…`);
+    const card = $("composerCard");
+    card.scrollIntoView({ behavior: "smooth", block: "start" });
+    card.classList.remove("is-pulsing");
+    void card.offsetWidth;
+    card.classList.add("is-pulsing");
+    const targetInput = state.composerMode === "cross_review" ? $("reviewQuestion") : $("dispatchPrompt");
+    if (targetInput) setTimeout(() => targetInput.focus(), 220);
+    showToast(state.lang === "zh" ? `已选用会话 ${sessionId.slice(0, 10)}…` : `Selected ${sessionId.slice(0, 10)}…`);
   }
 
   // 移动端抽屉开关 / Mobile rail drawer
@@ -883,7 +1006,25 @@
       btn.addEventListener("click", () => setView(btn.dataset.view));
     });
 
-    $("refreshBtn").addEventListener("click", refreshOverview);
+    $("refreshBtn").addEventListener("click", () => refreshOverview(false));
+    $("retryConnectBtn").addEventListener("click", () => refreshOverview(false));
+    $("autoRefreshBtn").addEventListener("click", () => {
+      state.autoRefresh = !state.autoRefresh;
+      const btn = $("autoRefreshBtn");
+      btn.classList.toggle("is-active", state.autoRefresh);
+      btn.setAttribute("aria-pressed", String(state.autoRefresh));
+      $("autoRefreshDot").classList.toggle("is-sage", state.autoRefresh);
+      $("autoRefreshDot").classList.toggle("is-muted", !state.autoRefresh);
+      clearInterval(state.autoRefreshTimer);
+      if (state.autoRefresh) {
+        state.autoRefreshTimer = setInterval(() => {
+          if (!document.hidden) refreshOverview(true);
+        }, 15000);
+        showToast(state.lang === "zh" ? "已开启 15 秒自动刷新" : "Auto-refresh every 15s");
+      } else {
+        showToast(state.lang === "zh" ? "已关闭自动刷新" : "Auto-refresh off");
+      }
+    });
     $("langBtn").addEventListener("click", () => {
       state.lang = state.lang === "zh" ? "en" : "zh";
       applyI18n();
@@ -1001,27 +1142,58 @@
       renderSessions();
     });
 
+    $("sessionStatusFilter").addEventListener("click", (ev) => {
+      const btn = ev.target.closest("[data-sess-status]");
+      if (!btn) return;
+      state.sessionStatusFilter = btn.dataset.sessStatus;
+      document.querySelectorAll("#sessionStatusFilter .seg-btn").forEach((b) => {
+        b.classList.toggle("is-active", b === btn);
+      });
+      renderSessions();
+    });
+
     $("sessionList").addEventListener("click", (ev) => {
+      const copyBtn = ev.target.closest("[data-copy-id]");
+      if (copyBtn) {
+        ev.stopPropagation();
+        copyText(copyBtn.dataset.copyId, state.lang === "zh" ? "已复制会话 ID" : "Copied session ID");
+        return;
+      }
       const peekBtn = ev.target.closest("[data-peek-id]");
       if (peekBtn) {
+        ev.stopPropagation();
         openPeek(peekBtn.dataset.peekHost, peekBtn.dataset.peekAdapter, peekBtn.dataset.peekId);
         return;
       }
       const targetBtn = ev.target.closest("[data-target-id]");
       if (targetBtn) {
+        ev.stopPropagation();
         targetSessionInComposer(
           targetBtn.dataset.targetHost,
           targetBtn.dataset.targetAdapter,
           targetBtn.dataset.targetId,
           targetBtn.dataset.targetCwd
         );
+        return;
+      }
+      const card = ev.target.closest("[data-card-id]");
+      if (card) {
+        const same = state.activePeek
+          && state.activePeek.session_id === card.dataset.cardId
+          && state.activePeek.host === card.dataset.cardHost;
+        if (same) {
+          closePeek();
+        } else {
+          openPeek(card.dataset.cardHost, card.dataset.cardAdapter, card.dataset.cardId);
+        }
       }
     });
 
-    $("peekCloseBtn").addEventListener("click", () => {
-      $("peekDrawer").hidden = true;
-      state.activePeek = null;
-      renderSessions();
+    $("peekCloseBtn").addEventListener("click", closePeek);
+    $("peekRefreshBtn").addEventListener("click", () => {
+      if (state.activePeek) {
+        openPeek(state.activePeek.host, state.activePeek.adapter, state.activePeek.session_id);
+      }
     });
     $("peekTargetBtn").addEventListener("click", () => {
       if (state.activePeek) {
@@ -1195,13 +1367,34 @@
       await loadConnectData();
     });
 
-    $("copySnippetBtn").addEventListener("click", async () => {
-      await navigator.clipboard.writeText(state.currentSnippet);
-      showToast(t("copied"));
+    $("copySnippetBtn").addEventListener("click", () => copyText(state.currentSnippet));
+    $("copyCardBtn").addEventListener("click", () => copyText(JSON.stringify(state.card || {}, null, 2)));
+
+    // 键盘快捷键与弹窗遮罩关闭 / Keyboard shortcuts & modal backdrop dismissal
+    document.addEventListener("keydown", (ev) => {
+      const tag = (ev.target && ev.target.tagName) || "";
+      const editing = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+      if (ev.key === "/" && !editing && state.view === "deck") {
+        ev.preventDefault();
+        $("sessionSearchInput").focus();
+      } else if (ev.key === "Escape" && state.activePeek && !$("peekDrawer").hidden) {
+        closePeek();
+      }
     });
-    $("copyCardBtn").addEventListener("click", async () => {
-      await navigator.clipboard.writeText(JSON.stringify(state.card || {}, null, 2));
-      showToast(t("copied"));
+
+    ["dispatchPrompt", "reviewQuestion", "reviewDiff"].forEach((id) => {
+      $(id).addEventListener("keydown", (ev) => {
+        if ((ev.metaKey || ev.ctrlKey) && ev.key === "Enter") {
+          ev.preventDefault();
+          submitDispatch(ev.shiftKey);
+        }
+      });
+    });
+
+    ["addHostModal", "addAdapterModal"].forEach((id) => {
+      $(id).addEventListener("click", (ev) => {
+        if (ev.target === ev.currentTarget) ev.currentTarget.close();
+      });
     });
 
     // 弹窗开关与提交 / Add Host & Add Adapter modals
