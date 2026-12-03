@@ -8,6 +8,7 @@ from pathlib import Path
 import yaml
 
 from .a2a import build_agent_card
+from .demo import create_demo_hub
 from .hub import PolyphoniaHub
 from .mcp_server import McpStdioServer
 from .server import create_server
@@ -61,6 +62,7 @@ def _parser():
     records.add_argument("--limit", type=int, default=50)
     commands.add_parser("mcp", parents=[common], help="Run the MCP stdio server")
     ui = commands.add_parser("ui", parents=[common], help="Run the local web console")
+    ui.add_argument("--demo", action="store_true", help="Explore simulated hosts with a temporary ledger")
     ui.add_argument("--host", default="127.0.0.1")
     ui.add_argument("--port", type=int, default=7842)
     snippet = commands.add_parser("snippet", parents=[common], help="Print an MCP client config")
@@ -104,7 +106,10 @@ def _run(hub, args):
         McpStdioServer(hub).run()
     if command == "ui":
         with create_server(hub, args.host, args.port) as server:
-            print(f"Polyphonia is listening at {server.base_url}", file=sys.stderr)
+            if args.demo:
+                print(f"Polyphonia demo console is listening at {server.base_url} (simulated hosts & GPUs, no real SSH calls)", file=sys.stderr)
+            else:
+                print(f"Polyphonia is listening at {server.base_url}", file=sys.stderr)
             server.serve_forever()
     return None
 
@@ -112,7 +117,11 @@ def _run(hub, args):
 def main(argv=None):
     args = _parser().parse_args(argv)
     try:
-        output = _run(PolyphoniaHub(getattr(args, "config", None)), args)
+        if args.command == "ui" and args.demo:
+            with create_demo_hub() as hub:
+                output = _run(hub, args)
+        else:
+            output = _run(PolyphoniaHub(getattr(args, "config", None)), args)
     except KeyboardInterrupt:
         return 130
     except (KeyError, TypeError, ValueError, RuntimeError, OSError, yaml.YAMLError) as exc:

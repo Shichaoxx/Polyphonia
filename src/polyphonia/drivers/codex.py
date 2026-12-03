@@ -293,6 +293,8 @@ def check_session_id(session_id: str) -> None:
 class CodexDriver(AgentDriver):
     """Codex 会话发现、观察与调度 / Codex session discovery, observation, and dispatch."""
 
+    requires_session_cwd = True
+
     def probe(self, transport) -> dict:
         report = command_probe(transport, "codex", ["--version"])
         report.update(transport.run_python(INSPECT, {"action": "auth"}))

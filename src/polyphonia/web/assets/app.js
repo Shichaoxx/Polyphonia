@@ -2,236 +2,208 @@
 (() => {
   "use strict";
 
-  // 双语词典（默认中文优先）/ Bilingual UI dictionary (Chinese-first default)
+  // 双语词典（简洁工具化用语，默认中文）/ Bilingual UI dictionary (concise tool copy)
   const I18N = {
     zh: {
-      brandSub: "复调协奏 · 异构 Agent 控制面",
-      navDeck: "控制台",
-      navLedger: "派单账本",
-      navConnect: "MCP 与 A2A",
+      navDeck: "工作台",
+      navLedger: "记录",
+      navConnect: "接入",
       btnRefresh: "刷新",
-      hostsEyebrow: "节点与算力",
-      hostsTitle: "主机与 GPU",
-      btnAddHost: "+ 主机",
-      voicesEyebrow: "异构声部",
-      voicesTitle: "Agent 适配器",
+      hostsTitle: "主机",
+      btnAddHost: "+ 添加",
+      voicesTitle: "适配器",
       btnAddAdapter: "+ 自定义",
-      voicesNote: "一键启用或停用不同 Coding Agent 工具，主 Agent 通过 MCP 自动感知变更。",
-      heroEyebrow: "ZERO-DAEMON MULTI-HOST ORCHESTRATION",
-      heroTitle: "跨机异构 Coding Agent 协同台",
-      heroDesc: "零远端常驻守护进程，复用标准 SSH 与各工具原生会话存储；以只读护栏与显存门禁保护正在运行的实验与代码库。",
-      kpiHosts: "在线节点",
+      kpiHosts: "在线主机",
       kpiGpus: "空闲 GPU",
-      kpiVoices: "启用声部",
-      kpiSessions: "实时会话",
-      sessionsEyebrow: "LIVE OBSERVATION",
-      sessionsTitle: "实时会话与只读窥探",
-      searchSessions: "筛选标题、路径或 ID…",
-      peekReadOnly: "只读窥探 · 零锁表",
-      btnUseTarget: "填入派单台",
-      composerEyebrow: "POLICY-FIRST DISPATCH",
-      composerTitle: "护栏协同派单",
-      tabStandard: "标准派单",
-      tabReview: "跨模型只读复核",
-      lblHost: "目标主机",
-      lblAdapter: "执行声部",
-      lblTargetSession: "目标会话（可选）",
+      kpiVoices: "已启用适配器",
+      kpiSessions: "会话",
+      sessionsTitle: "会话",
+      searchSessions: "搜索标题、目录或 ID…",
+      peekReadOnly: "只读",
+      btnUseTarget: "发往此会话",
+      composerTitle: "派单",
+      tabStandard: "任务",
+      tabReview: "只读复核",
+      lblHost: "主机",
+      lblAdapter: "适配器",
+      lblTargetSession: "会话 ID（可选）",
       btnClear: "清除",
-      phTargetSession: "留空则启动一次性任务",
-      lblCwd: "工作目录 (cwd)",
-      lblRepoScope: "仓库范围护栏（可选，逗号分隔）",
-      phRepoScope: "默认继承主机 allowed_repos",
-      lblSandbox: "执行权限",
-      modeReadOnly: "只读 · Read-Only",
-      modeWrite: "写入 · Write",
-      lblGpuPolicy: "GPU 门禁",
-      gpuForbid: "禁止 GPU",
+      phTargetSession: "留空则新建一次性运行",
+      lblCwd: "工作目录",
+      lblRepoScope: "目录限制（可选，逗号分隔）",
+      phRepoScope: "默认跟随主机白名单",
+      lblSandbox: "权限",
+      modeReadOnly: "只读",
+      modeWrite: "可写",
+      lblGpuPolicy: "GPU",
+      gpuForbid: "禁用",
       gpuAllow: "允许",
-      gpuRequireFree: "要求空闲卡",
-      lblMinGpus: "最少空闲卡",
+      gpuRequireFree: "需空闲卡",
+      lblMinGpus: "最少卡数",
       lblTimeout: "超时 (s)",
-      lblWait: "等待本轮回复",
-      lblPrompt: "协同指令",
-      phPrompt: "例如：只读检查当前仓库改动与测试缺口，列出问题与修复建议；禁止启动 GPU 任务。",
-      reviewLockNote: "跨模型复核由后端强制锁定为 只读模式 + 禁止 GPU，确保审阅声部无法修改代码或抢占实验卡。",
-      lblReviewQuestion: "复核焦点（问题或核查清单）",
-      phReviewQuestion: "例如：核查并发安全、路径越界与边界回归测试是否完整。",
-      lblReviewDiff: "待审 Diff 或代码片段（可选）",
-      phReviewDiff: "粘贴 git diff 或关键代码段…",
-      btnDispatch: "发送护栏指令",
-      btnCrossReview: "发起只读复核",
-      ledgerEyebrow: "SQLITE AUDIT TRAIL",
-      ledgerTitle: "跨 Agent 派单与护栏拦截账本",
+      lblWait: "等待回复",
+      lblPrompt: "内容",
+      phPrompt: "输入要发给目标 Agent 的任务说明…",
+      reviewLockNote: "只读复核自动锁定为只读权限并禁用 GPU。",
+      lblReviewQuestion: "复核重点",
+      phReviewQuestion: "例如：检查并发锁、路径边界与缺失的测试。",
+      lblReviewDiff: "Diff 或代码片段（可选）",
+      phReviewDiff: "粘贴 git diff 或相关代码…",
+      btnDispatch: "发送",
+      btnCrossReview: "发起复核",
+      ledgerTitle: "派单记录",
       fltAll: "全部",
       fltCompleted: "已完成",
       fltQueued: "已入队",
-      fltRejected: "护栏拦截",
+      fltRejected: "已拦截",
       fltFailed: "失败",
-      mcpEyebrow: "PRIMARY AGENT PLUGIN SURFACE",
-      mcpTitle: "一键接入主交互 Agent (MCP)",
-      btnCopy: "复制配置",
+      mcpTitle: "MCP 配置",
+      btnCopy: "复制",
       btnCopyJson: "复制 JSON",
-      mcpToolsTitle: "暴露给主 Agent 的 7 个受控 MCP 工具",
-      a2aTitle: "/.well-known/agent-card.json",
-      rawCardToggle: "查看完整 Agent Card JSON",
-      modalHostEyebrow: "ZERO-DAEMON NODE",
-      modalHostTitle: "添加主机节点",
-      lblNodeName: "节点名称 *",
-      lblNodeKind: "连接类型",
+      mcpToolsTitle: "提供的 MCP 工具",
+      rawCardToggle: "查看原始 JSON",
+      modalHostTitle: "添加主机",
+      lblNodeName: "名称 *",
+      lblNodeKind: "类型",
       lblNodeLabel: "显示名称",
       lblSshTarget: "SSH Host 别名 *",
-      lblProxyUrl: "远端代理（可选）",
+      lblProxyUrl: "代理地址（可选）",
       lblPathPrefix: "PATH 前缀（可选）",
-      lblAllowedRepos: "允许访问的仓库根目录（逗号分隔）",
+      lblAllowedRepos: "允许访问的目录（逗号分隔）",
       btnCancel: "取消",
-      btnSaveHost: "保存节点",
-      modalAdapterEyebrow: "DECLARATIVE CLI VOICE",
-      modalAdapterTitle: "添加自定义 Coding CLI 适配器",
-      lblAdapterId: "适配器标识 *",
+      btnSaveHost: "保存",
+      modalAdapterTitle: "添加自定义适配器",
+      lblAdapterId: "标识 *",
       lblAdapterLabel: "显示名称",
-      lblBinary: "可执行文件名 *",
-      lblPromptMode: "Prompt 输入方式",
+      lblBinary: "命令名 *",
+      lblPromptMode: "Prompt 传递方式",
       lblRoArgs: "只读参数（空格分隔）",
-      lblWrArgs: "写入参数（空格分隔）",
+      lblWrArgs: "可写参数（空格分隔）",
       lblPromptFlag: "Prompt Flag（可选）",
       lblCwdFlag: "CWD Flag（可选）",
-      lblDescription: "简短说明",
-      btnSaveAdapter: "注册适配器",
-      loading: "正在探测本机与远端节点…",
+      lblDescription: "备注",
+      btnSaveAdapter: "保存",
+      loading: "正在连接主机…",
       allHosts: "全部主机",
-      allAdapters: "全部声部",
+      allAdapters: "全部适配器",
       probe: "探测",
-      del: "删除",
-      deepDriver: "深度会话",
-      cliDriver: "CLI 声部",
+      del: "移除",
+      deepDriver: "原生",
+      cliDriver: "CLI",
       gpuFree: "空闲",
       gpuBusy: "占用",
-      noGpuNote: "CPU / 统一内存节点（无独立 CUDA 卡）",
-      noSessions: "当前筛选条件下暂无活跃会话。启用 Codex / Antigravity 或添加 SSH 主机后可自动发现。",
-      peek: "只读窥探",
-      target: "定向派单",
-      noTurns: "该会话暂无可显示的事件记录。",
-      emptyLedger: "暂无派单记录。在控制台发送一条只读检查或跨模型复核后，审计回执会保存在本地 SQLite 账本中。",
-      copied: "已复制到剪贴板",
+      noGpuNote: "无独立 GPU",
+      noSessions: "暂无匹配的会话。",
+      peek: "查看",
+      target: "选用",
+      noTurns: "暂无记录。",
+      emptyLedger: "暂无派单记录。",
+      copied: "已复制",
       snippetHints: {
-        antigravity: "将下方 JSON 写入 Antigravity MCP 配置文件，重启或刷新后主 Agent 即可直接调度本机与 SSH 服务器上的异构声部。",
-        codex: "将下方 TOML 追加至 ~/.codex/config.toml，Codex 即可通过标准 MCP stdio 调用 Polyphonia 的 7 个工具。",
-        claude: "将下方 JSON 合并到 Claude Code 的 MCP 配置中，Claude Code 即可与 Codex、Kimi Code、QCoder、dsh 协同工作。",
+        antigravity: "写入 ~/.gemini/config/mcp_config.json。",
+        codex: "追加到 ~/.codex/config.toml。",
+        claude: "合并到 Claude Code 的 MCP 配置中。",
       },
     },
     en: {
-      brandSub: "Multi-Host Coding Agent Control Plane",
-      navDeck: "Control Deck",
-      navLedger: "Dispatch Ledger",
-      navConnect: "MCP & A2A",
+      navDeck: "Workspace",
+      navLedger: "History",
+      navConnect: "Connect",
       btnRefresh: "Refresh",
-      hostsEyebrow: "NODES & COMPUTE",
-      hostsTitle: "Hosts & GPUs",
-      btnAddHost: "+ Host",
-      voicesEyebrow: "HETEROGENEOUS VOICES",
-      voicesTitle: "Agent Adapters",
+      hostsTitle: "Hosts",
+      btnAddHost: "+ Add",
+      voicesTitle: "Adapters",
       btnAddAdapter: "+ Custom",
-      voicesNote: "Toggle coding agent voices on or off; connected MCP clients pick up changes automatically.",
-      heroEyebrow: "ZERO-DAEMON MULTI-HOST ORCHESTRATION",
-      heroTitle: "Multi-Host Heterogeneous Coding Agent Deck",
-      heroDesc: "Zero remote daemons over standard SSH and native session stores, with policy-first read-only and GPU occupancy guardrails.",
-      kpiHosts: "Reachable Hosts",
+      kpiHosts: "Hosts online",
       kpiGpus: "Free GPUs",
-      kpiVoices: "Active Voices",
-      kpiSessions: "Live Sessions",
-      sessionsEyebrow: "LIVE OBSERVATION",
-      sessionsTitle: "Live Sessions & Read-Only Peek",
-      searchSessions: "Filter by title, path, or ID…",
-      peekReadOnly: "Read-Only Peek · Zero Locks",
-      btnUseTarget: "Target in Composer",
-      composerEyebrow: "POLICY-FIRST DISPATCH",
-      composerTitle: "Guarded Dispatch Composer",
-      tabStandard: "Standard Dispatch",
-      tabReview: "Cross-Model Review",
-      lblHost: "Target Host",
-      lblAdapter: "Agent Voice",
-      lblTargetSession: "Live Session ID (optional)",
+      kpiVoices: "Adapters on",
+      kpiSessions: "Sessions",
+      sessionsTitle: "Sessions",
+      searchSessions: "Search title, path, or ID…",
+      peekReadOnly: "Read-only",
+      btnUseTarget: "Reply here",
+      composerTitle: "Dispatch",
+      tabStandard: "Task",
+      tabReview: "Review",
+      lblHost: "Host",
+      lblAdapter: "Adapter",
+      lblTargetSession: "Session ID (optional)",
       btnClear: "Clear",
-      phTargetSession: "Leave empty for ephemeral run",
-      lblCwd: "Working Directory (cwd)",
-      lblRepoScope: "Repo Scope Guardrail (optional, comma-separated)",
-      phRepoScope: "Inherits host allowed_repos by default",
-      lblSandbox: "Sandbox Mode",
-      modeReadOnly: "Read-Only",
-      modeWrite: "Workspace Write",
-      lblGpuPolicy: "GPU Gate",
-      gpuForbid: "Forbid GPU",
-      gpuAllow: "Allow",
-      gpuRequireFree: "Require Free",
-      lblMinGpus: "Min Free GPUs",
+      phTargetSession: "Leave blank for a new one-shot run",
+      lblCwd: "Working directory",
+      lblRepoScope: "Allowed paths (optional, comma-separated)",
+      phRepoScope: "Defaults to host allowlist",
+      lblSandbox: "Mode",
+      modeReadOnly: "Read-only",
+      modeWrite: "Write",
+      lblGpuPolicy: "GPU",
+      gpuForbid: "Disabled",
+      gpuAllow: "Allowed",
+      gpuRequireFree: "Require free",
+      lblMinGpus: "Min GPUs",
       lblTimeout: "Timeout (s)",
-      lblWait: "Wait for turn",
-      lblPrompt: "Instruction",
-      phPrompt: "e.g. Read-only review of recent changes and missing tests; forbid launching GPU jobs.",
-      reviewLockNote: "Cross-model review enforces Read-Only + Forbid GPU on the server so reviewers cannot mutate files or claim GPUs.",
-      lblReviewQuestion: "Review Focus / Checklist",
-      phReviewQuestion: "e.g. Audit concurrency safety, path containment, and edge-case tests.",
-      lblReviewDiff: "Diff or Snippet to Review (optional)",
-      phReviewDiff: "Paste git diff or code excerpt…",
-      btnDispatch: "Send Guarded Task",
-      btnCrossReview: "Run Cross-Review",
-      ledgerEyebrow: "SQLITE AUDIT TRAIL",
-      ledgerTitle: "Cross-Agent Dispatch & Guardrail Ledger",
+      lblWait: "Wait",
+      lblPrompt: "Prompt",
+      phPrompt: "Write instructions for the target agent…",
+      reviewLockNote: "Reviews run in read-only mode with GPU disabled.",
+      lblReviewQuestion: "Focus",
+      phReviewQuestion: "e.g. Check concurrency locks, path handling, and missing tests.",
+      lblReviewDiff: "Diff or snippet (optional)",
+      phReviewDiff: "Paste git diff or code…",
+      btnDispatch: "Send",
+      btnCrossReview: "Run review",
+      ledgerTitle: "Dispatch history",
       fltAll: "All",
       fltCompleted: "Completed",
       fltQueued: "Queued",
       fltRejected: "Blocked",
       fltFailed: "Failed",
-      mcpEyebrow: "PRIMARY AGENT PLUGIN SURFACE",
-      mcpTitle: "Connect Your Primary Agent (MCP)",
-      btnCopy: "Copy Snippet",
+      mcpTitle: "MCP config",
+      btnCopy: "Copy",
       btnCopyJson: "Copy JSON",
-      mcpToolsTitle: "7 Policy-Guarded MCP Tools Exposed to Your Primary Agent",
-      a2aTitle: "/.well-known/agent-card.json",
-      rawCardToggle: "Inspect Full Agent Card JSON",
-      modalHostEyebrow: "ZERO-DAEMON NODE",
-      modalHostTitle: "Add Host Node",
-      lblNodeName: "Host Name *",
-      lblNodeKind: "Transport",
-      lblNodeLabel: "Display Label",
-      lblSshTarget: "SSH Host Alias *",
-      lblProxyUrl: "Remote Proxy (optional)",
-      lblPathPrefix: "PATH Prefix (optional)",
-      lblAllowedRepos: "Allowed Repo Roots (comma-separated)",
+      mcpToolsTitle: "MCP tools",
+      rawCardToggle: "Raw JSON",
+      modalHostTitle: "Add host",
+      lblNodeName: "Name *",
+      lblNodeKind: "Type",
+      lblNodeLabel: "Label",
+      lblSshTarget: "SSH host alias *",
+      lblProxyUrl: "Proxy URL (optional)",
+      lblPathPrefix: "PATH prefix (optional)",
+      lblAllowedRepos: "Allowed directories (comma-separated)",
       btnCancel: "Cancel",
-      btnSaveHost: "Save Host",
-      modalAdapterEyebrow: "DECLARATIVE CLI VOICE",
-      modalAdapterTitle: "Add Custom Coding CLI Adapter",
-      lblAdapterId: "Adapter ID *",
-      lblAdapterLabel: "Display Label",
-      lblBinary: "CLI Binary *",
-      lblPromptMode: "Prompt Delivery",
-      lblRoArgs: "Read-Only Args (space-separated)",
-      lblWrArgs: "Write Args (space-separated)",
-      lblPromptFlag: "Prompt Flag (optional)",
-      lblCwdFlag: "CWD Flag (optional)",
-      lblDescription: "Short Description",
-      btnSaveAdapter: "Register Adapter",
-      loading: "Probing local and remote hosts…",
-      allHosts: "All Hosts",
-      allAdapters: "All Voices",
+      btnSaveHost: "Save",
+      modalAdapterTitle: "Add custom adapter",
+      lblAdapterId: "ID *",
+      lblAdapterLabel: "Label",
+      lblBinary: "Command *",
+      lblPromptMode: "Prompt input",
+      lblRoArgs: "Read-only args (space-separated)",
+      lblWrArgs: "Write args (space-separated)",
+      lblPromptFlag: "Prompt flag (optional)",
+      lblCwdFlag: "CWD flag (optional)",
+      lblDescription: "Notes",
+      btnSaveAdapter: "Save",
+      loading: "Connecting to hosts…",
+      allHosts: "All hosts",
+      allAdapters: "All adapters",
       probe: "Probe",
       del: "Remove",
-      deepDriver: "Deep Live",
-      cliDriver: "CLI Voice",
+      deepDriver: "Native",
+      cliDriver: "CLI",
       gpuFree: "Free",
       gpuBusy: "Busy",
-      noGpuNote: "CPU / Unified memory node (no CUDA GPUs)",
-      noSessions: "No live sessions match this filter. Enable Codex / Antigravity or add an SSH host to discover sessions.",
+      noGpuNote: "No discrete GPU",
+      noSessions: "No matching sessions.",
       peek: "Peek",
-      target: "Target",
-      noTurns: "No structured turn events recorded in this session yet.",
-      emptyLedger: "No dispatches yet. Send a read-only check or cross-review from the Control Deck to populate the SQLite ledger.",
-      copied: "Copied to clipboard",
+      target: "Use",
+      noTurns: "No recorded turns yet.",
+      emptyLedger: "No dispatches yet.",
+      copied: "Copied",
       snippetHints: {
-        antigravity: "Add this JSON block to Antigravity's MCP configuration so your primary agent can orchestrate local and SSH coding voices.",
-        codex: "Append this TOML section to ~/.codex/config.toml so Codex can call Polyphonia's 7 guarded MCP tools over stdio.",
-        claude: "Merge this JSON block into Claude Code's MCP config to collaborate across Codex, Kimi Code, QCoder, and dsh.",
+        antigravity: "Save to ~/.gemini/config/mcp_config.json.",
+        codex: "Append to ~/.codex/config.toml.",
+        claude: "Merge into your Claude Code MCP config.",
       },
     },
   };
@@ -426,7 +398,7 @@
           return `<span class="probe-chip ${ok ? "is-ok" : "is-no"}">${esc(name)}</span>`;
         }).join("")}</div>`;
       }
-      const deleteBtn = host.kind === "local" ? "" : `<button class="mini-btn is-danger" type="button" data-delete-host="${esc(host.name)}">${esc(t("del"))}</button>`;
+      const deleteBtn = host.kind === "local" ? "" : `<button class="mini-btn is-danger" type="button" title="${esc(t("del"))}" data-delete-host="${esc(host.name)}">×</button>`;
       return `
         <div class="host-card ${selected ? "is-selected" : ""}">
           <div class="host-top">
@@ -437,12 +409,14 @@
                   <span>${esc(host.label || host.name)}</span>
                 </span>
               </button>
+            </div>
+            <div class="host-sub-row">
+              <span class="host-sub mono">${esc(host.kind === "ssh" ? `ssh:${host.ssh_target}` : "local")} · ${esc(latency)}</span>
               <div class="host-btns">
                 <button class="mini-btn" type="button" data-probe-host="${esc(host.name)}">${esc(t("probe"))}</button>
                 ${deleteBtn}
               </div>
             </div>
-            <span class="host-sub mono">${esc(host.name)} · ${esc(host.kind === "ssh" ? `ssh:${host.ssh_target}` : "local")} · ${esc(latency)}</span>
           </div>
           ${gpuHtml}
           ${probeHtml}
@@ -459,6 +433,7 @@
       const badgeCls = isDeep ? "is-mineral" : "is-muted";
       const badgeText = isDeep ? t("deepDriver") : t("cliDriver");
       const desc = ad.description || (ad.binary ? `CLI: ${ad.binary}` : ad.driver);
+      const customRemove = !ad.builtin ? `<button class="mini-btn is-danger" type="button" title="${esc(t("del"))}" data-delete-adapter="${esc(ad.name)}">×</button>` : "";
       return `
         <div class="adapter-row">
           <div class="adapter-info">
@@ -468,6 +443,7 @@
             </span>
             <span class="adapter-desc" title="${esc(desc)}">${esc(desc)}</span>
           </div>
+          ${customRemove}
           <button
             class="switch ${ad.enabled ? "is-on" : ""}"
             type="button"
@@ -739,16 +715,16 @@
       const defs = state.meta.defaults || {};
       $("metaStrip").innerHTML = `
         <div class="meta-cell">
-          <span class="eyebrow">${esc(state.lang === "zh" ? "配置文件路径" : "CONFIG FILE")}</span>
+          <span class="field-label">${esc(state.lang === "zh" ? "配置文件" : "Config")}</span>
           <span class="meta-val mono">${esc(state.meta.config_path)}</span>
         </div>
         <div class="meta-cell">
-          <span class="eyebrow">${esc(state.lang === "zh" ? "默认安全护栏" : "DEFAULT GUARDRAILS")}</span>
-          <span class="meta-val mono">mode=${esc(defs.default_mode)} · gpu=${esc(defs.default_gpu_policy)}</span>
+          <span class="field-label">${esc(state.lang === "zh" ? "默认策略" : "Defaults")}</span>
+          <span class="meta-val mono">${esc(defs.default_mode)} · gpu:${esc(defs.default_gpu_policy)}</span>
         </div>
         <div class="meta-cell">
-          <span class="eyebrow">${esc(state.lang === "zh" ? "网络边界" : "NETWORK BOUNDARY")}</span>
-          <span class="meta-val mono">127.0.0.1 loopback · zero credential exposure</span>
+          <span class="field-label">${esc(state.lang === "zh" ? "监听地址" : "Bind")}</span>
+          <span class="meta-val mono">127.0.0.1</span>
         </div>`;
     }
   }
@@ -767,8 +743,14 @@
   async function refreshOverview() {
     $("refreshBtn").classList.add("is-spinning");
     try {
-      const [health, overview] = await Promise.all([api("/api/health"), api("/api/overview")]);
-      $("versionTag").textContent = `v${health.version}`;
+      const [health, overview, meta] = await Promise.all([
+        api("/api/health"),
+        api("/api/overview"),
+        api("/api/meta").catch(() => null),
+      ]);
+      state.meta = meta || state.meta;
+      const isDemo = Boolean(meta && meta.demo);
+      $("versionTag").textContent = isDemo ? `v${health.version} · Demo` : `v${health.version}`;
       state.overview = overview;
       renderAll();
     } catch (err) {
@@ -923,6 +905,16 @@
 
     // 声部开关事件委托 / Adapter toggle delegation
     $("adapterList").addEventListener("click", async (ev) => {
+      const delBtn = ev.target.closest("[data-delete-adapter]");
+      if (delBtn) {
+        try {
+          await api(`/api/adapters/${encodeURIComponent(delBtn.dataset.deleteAdapter)}`, { method: "DELETE" });
+          await refreshOverview();
+        } catch (err) {
+          showToast(err.message);
+        }
+        return;
+      }
       const btn = ev.target.closest("[data-toggle-adapter]");
       if (!btn) return;
       const name = btn.dataset.toggleAdapter;

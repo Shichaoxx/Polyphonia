@@ -107,7 +107,8 @@ class ConsoleHandler(BaseHTTPRequestHandler):
         if parts == ["api", "meta"]:
             return {
                 "version": __version__,
-                "config_path": str(hub.config.path),
+                "demo": bool(getattr(hub, "demo_mode", False)),
+                "config_path": "Temporary demo configuration" if getattr(hub, "demo_mode", False) else str(hub.config.path),
                 "defaults": hub.config.defaults,
             }
         if parts == ["api", "overview"]:
@@ -167,6 +168,8 @@ class ConsoleHandler(BaseHTTPRequestHandler):
                 self._json(status, response)
             elif len(parts) == 3 and parts[:2] == ["api", "hosts"]:
                 self._json(200, self.server.hub.delete_host(parts[2]))
+            elif len(parts) == 3 and parts[:2] == ["api", "adapters"] and getattr(self.server.hub, "demo_mode", False):
+                self._json(200, self.server.hub.delete_adapter(parts[2]))
             else:
                 raise HttpError(404, "Not found")
         except HttpError as exc:

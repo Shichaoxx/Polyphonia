@@ -237,7 +237,7 @@ class PolyphoniaHub:
             host_config, driver, transport = self._target(host, adapter)
             cwd = self._prepare_path(host_config, transport, cwd, policy)
             record.cwd = cwd
-            if target_session is not None and isinstance(driver, CodexDriver):
+            if target_session is not None and getattr(driver, "requires_session_cwd", False) is True:
                 session = driver.peek(transport, host, target_session, tail=0)
                 target_cwd = session["session"].get("cwd")
                 if not session["found"] or not target_cwd:
