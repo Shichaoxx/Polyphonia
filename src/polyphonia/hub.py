@@ -2,6 +2,7 @@
 
 import json
 import logging
+import shutil
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import datetime, timezone
@@ -321,9 +322,12 @@ class PolyphoniaHub:
             "sessions": self.list_sessions(), "recent_dispatches": self.list_dispatches(),
         }
 
-    def render_mcp_snippet(self, client):
+    def render_mcp_snippet(self, client, command=None):
+        # 桌面客户端可能未继承虚拟环境的 PATH / Desktop clients may not inherit the virtual environment's PATH.
+        command = command or shutil.which("polyphonia") or "polyphonia"
         if client == "codex":
-            return '[mcp_servers.polyphonia]\ncommand = "polyphonia"\nargs = ["mcp"]'
+            quoted = json.dumps(command, ensure_ascii=False).replace("\x7f", "\\u007f")
+            return f'[mcp_servers.polyphonia]\ncommand = {quoted}\nargs = ["mcp"]'
         if client in ("antigravity", "claude"):
-            return json.dumps({"mcpServers": {"polyphonia": {"command": "polyphonia", "args": ["mcp"]}}}, indent=2)
+            return json.dumps({"mcpServers": {"polyphonia": {"command": command, "args": ["mcp"]}}}, indent=2)
         raise ValueError("Supported MCP clients are antigravity, codex, and claude")

@@ -125,6 +125,17 @@ def valid_id(key):
         c.isascii() and (c.isalnum() or c in "_-") for c in key
     )
 
+def latest_lifecycle(path):
+    # 从尾部找到最近的回合边界后立即返回 / Stop at the newest turn boundary.
+    for line in newest_lines(path):
+        row = decode_line(line)
+        if row is None or row.get("type") != "event_msg":
+            continue
+        payload = row.get("payload")
+        if isinstance(payload, dict) and payload.get("type") in ("task_started", "task_complete", "turn_aborted"):
+            return payload["type"]
+    return None
+
 def session_info(session_id, row, names):
     path = rollout(session_id, row)
     mtime = None
@@ -133,16 +144,26 @@ def session_info(session_id, row, names):
             mtime = path.stat().st_mtime
         except FileNotFoundError:
             path = None
-    status = "idle"
     if row.get("archived") or (path and session_dirs[1] in path.parents):
         status = "archived"
     else:
-        lock_dir = home / "thread-writer-locks"
-        locked = any(lock.exists() for lock in (
-            lock_dir / session_id, lock_dir / (session_id + ".lock"), lock_dir / (session_id + ".json"),
-        ))
-        if locked or (mtime is not None and time.time() - mtime < 30):
-            status = "running"
+        try:
+            lifecycle = latest_lifecycle(path) if path else None
+        except FileNotFoundError:
+            # 扫描前文件可能已被归档 / The rollout may have moved before scanning.
+            lifecycle = path = mtime = None
+        age = time.time() - mtime if mtime is not None else float("inf")
+        if lifecycle == "task_started":
+            running = True
+        elif lifecycle in ("task_complete", "turn_aborted"):
+            running = age < 10
+        else:
+            # 桌面端可在回合结束后保留写锁 / Desktop can retain a writer lock after a turn ends.
+            lock_dir = home / "thread-writer-locks"
+            running = age < 30 or any(lock.exists() for lock in (
+                lock_dir / session_id, lock_dir / (session_id + ".lock"), lock_dir / (session_id + ".json"),
+            ))
+        status = "running" if running else "idle"
     info = names.get(session_id, {})
     updated = [
         stamp for stamp in (timestamp(row.get("updated_at_ms")), timestamp(row.get("updated_at")),

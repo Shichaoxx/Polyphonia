@@ -95,6 +95,26 @@ class CodexTests(unittest.TestCase):
         self.assertTrue(probe["available"])
         self.assertEqual(self.transport.run.call_args_list[1].args[0], ["codex", "--version"])
 
+    def test_locked_finished_turn_uses_rollout_grace_period(self):
+        for terminal in ("task_complete", "turn_aborted"):
+            self.append_events((1, "task_started", ""), (2, terminal, ""), (3, "agent_message", "summary"))
+            os.utime(self.rollout, (1000, 1000))
+            for age, expected in ((9, "running"), (10, "idle"), (300, "idle")):
+                with self.subTest(terminal=terminal, age=age), patch("time.time", return_value=1000 + age):
+                    sessions = self.driver.list_sessions(self.transport, "node")
+                    self.assertEqual(next(s.status for s in sessions if s.session_id == "thread-1"), expected)
+
+    def test_latest_start_keeps_old_rollout_running(self):
+        self.append_events((1, "task_complete", ""), (2, "task_started", ""))
+        os.utime(self.rollout, (1000, 1000))
+        lock = self.codex / "thread-writer-locks" / "thread-1.lock"
+        for locked in (True, False):
+            if not locked:
+                lock.unlink()
+            with self.subTest(locked=locked), patch("time.time", return_value=1300):
+                sessions = self.driver.list_sessions(self.transport, "node")
+                self.assertEqual(next(s.status for s in sessions if s.session_id == "thread-1"), "running")
+
     def test_peek_filters_and_truncates_structured_events(self):
         self.append_events(
             ("2026-01-01T00:00:01Z", "task_started", ""),

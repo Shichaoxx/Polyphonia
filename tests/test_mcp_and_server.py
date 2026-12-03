@@ -213,9 +213,11 @@ class ServerTests(ApiFixture):
         self.request("GET", "/api/dispatches/unknown", status=404)
 
     def test_snippets_and_console(self):
-        for client in ("codex", "claude", "antigravity"):
-            snippet = self.request("GET", f"/api/snippets?client={client}")
-            self.assertIn("polyphonia", snippet["snippet"])
+        installed = "/fixture/bin/polyphonia"
+        with patch("polyphonia.hub.shutil.which", return_value=installed):
+            for client in ("codex", "claude", "antigravity"):
+                snippet = self.request("GET", f"/api/snippets?client={client}")
+                self.assertIn(f'"{installed}"', snippet["snippet"])
         self.assertIn(b"<title>Polyphonia</title>", self.request("GET", "/", is_json=False))
 
     def test_static_path_traversal_and_symlink_escape(self):

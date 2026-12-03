@@ -168,11 +168,19 @@ class HubTests(unittest.TestCase):
         self.assertEqual(self.driver.await_turn.call_count, 2)
 
     def test_client_snippets(self):
-        clients = {
-            "codex": tomllib.loads(self.hub.render_mcp_snippet("codex"))["mcp_servers"]["polyphonia"],
-            "antigravity": json.loads(self.hub.render_mcp_snippet("antigravity"))["mcpServers"]["polyphonia"],
-            "claude": json.loads(self.hub.render_mcp_snippet("claude"))["mcpServers"]["polyphonia"],
-        }
-        for client, value in clients.items():
-            with self.subTest(client=client):
-                self.assertEqual(value, {"command": "polyphonia", "args": ["mcp"]})
+        installed = '/test/环境 "🎼"/bin/polyphonia'
+        for resolved, override, expected in (
+            (installed, None, installed),
+            (None, None, "polyphonia"),
+            (installed, "polyphonia", "polyphonia"),
+        ):
+            for client in ("codex", "antigravity", "claude"):
+                with self.subTest(client=client, resolved=resolved, override=override):
+                    with patch("polyphonia.hub.shutil.which", return_value=resolved) as which:
+                        snippet = self.hub.render_mcp_snippet(client, command=override)
+                    if override:
+                        which.assert_not_called()
+                    else:
+                        which.assert_called_once_with("polyphonia")
+                    servers = tomllib.loads(snippet)["mcp_servers"] if client == "codex" else json.loads(snippet)["mcpServers"]
+                    self.assertEqual(servers["polyphonia"], {"command": expected, "args": ["mcp"]})
