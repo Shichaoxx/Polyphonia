@@ -18,6 +18,15 @@ WEB_DIR = Path(__file__).with_name("web")
 MAX_BODY = 8 * 1024 * 1024
 
 
+def console_meta(hub):
+    demo = bool(getattr(hub, "demo_mode", False))
+    return {
+        "version": __version__, "demo": demo,
+        "config_path": "Temporary demo configuration" if demo else str(hub.config.path),
+        "defaults": hub.config.defaults,
+    }
+
+
 class HttpError(ValueError):
     """包含 HTTP 状态的请求错误 / Request error with an HTTP status."""
 
@@ -107,12 +116,7 @@ class ConsoleHandler(BaseHTTPRequestHandler):
         if parts == ["api", "health"]:
             return {"ok": True, "version": __version__}
         if parts == ["api", "meta"]:
-            return {
-                "version": __version__,
-                "demo": bool(getattr(hub, "demo_mode", False)),
-                "config_path": "Temporary demo configuration" if getattr(hub, "demo_mode", False) else str(hub.config.path),
-                "defaults": hub.config.defaults,
-            }
+            return console_meta(hub)
         if parts == ["api", "overview"]:
             return hub.get_overview()
         if parts == ["api", "hosts"]:

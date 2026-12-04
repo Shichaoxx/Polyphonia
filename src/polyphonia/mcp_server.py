@@ -2,10 +2,14 @@
 
 import json
 import logging
+import os
 import sys
+from pathlib import Path
 
 from . import __version__
 from .a2a import build_agent_card
+from .guardrails import GuardrailViolation
+from .server import console_meta
 
 LOG = logging.getLogger(__name__)
 MAX_MESSAGE = 8 * 1024 * 1024
@@ -29,9 +33,33 @@ DISPATCH_PROPERTIES = {
 }
 
 
-def tool(name, description, properties=None, required=()):
+UI_URI = "ui://polyphonia/console.html"
+UI_RESOURCE = {
+    "uri": UI_URI, "mimeType": "text/html;profile=mcp-app",
+    "_meta": {"ui": {"prefersBorder": False}},
+}
+APP_ONLY = {"ui": {"visibility": ["app"]}}
+STRINGS = {"type": "array", "items": STRING}
+BOOL = {"type": "boolean"}
+
+
+def app_html():
+    override = os.environ.get("POLYPHONIA_APP_HTML")
+    if override:
+        path = Path(override)
+        try:
+            if path.is_file():
+                return path.read_text(encoding="utf-8")
+        except (OSError, UnicodeError):
+            pass
+    return (Path(__file__).with_name("web") / "mcp_app.html").read_text(encoding="utf-8")
+
+
+def tool(name, description, properties=None, required=(), *, title=None, meta=None):
     return {
         "name": name, "description": description,
+        **({"title": title} if title else {}),
+        **({"_meta": meta} if meta else {}),
         "inputSchema": {
             "type": "object", "properties": properties or {},
             "required": list(required), "additionalProperties": False,
@@ -40,6 +68,33 @@ def tool(name, description, properties=None, required=()):
 
 
 TOOLS = [
+    tool("open_console", "Open the Polyphonia multi-host agent control plane UI.",
+         {"view": {"enum": ["deck", "ledger", "connect"]}, "host": STRING, "adapter": STRING},
+         title="Polyphonia", meta={
+             "ui": {"resourceUri": UI_URI},
+             "com.google.antigravity/ui": {"entrypoints": [
+                 {"type": "aux_pane", "title": "Polyphonia"}, {"type": "global", "title": "Polyphonia"},
+             ]},
+         }),
+    tool("app_get_overview", "Load the console overview.", meta=APP_ONLY),
+    tool("app_get_connect_info", "Load client connection details.", {"client": STRING}, meta=APP_ONLY),
+    tool("app_probe_host", "Probe a host.", {"name": STRING}, ("name",), meta=APP_ONLY),
+    tool("app_add_host", "Register a host.", {
+        "name": STRING, "kind": STRING, "label": STRING, "ssh_target": STRING, "proxy_url": STRING,
+        "path_prefix": STRING, "allowed_repos": STRINGS, "connect_timeout_sec": COUNT, "enabled": BOOL,
+    }, ("name",), meta=APP_ONLY),
+    tool("app_delete_host", "Remove a host.", {"name": STRING}, ("name",), meta=APP_ONLY),
+    tool("app_add_adapter", "Register an adapter.", {
+        "name": STRING, "driver": STRING, "label": STRING, "enabled": BOOL, "binary": STRING,
+        "probe_args": STRINGS, "read_only_args": STRINGS, "write_args": STRINGS, "cwd_flag": STRING,
+        "prompt_mode": STRING, "prompt_flag": STRING, "supports_sessions": BOOL, "description": STRING,
+        "homepage": STRING, "env_passthrough": STRINGS, "adapter_file": STRING, "category": STRING,
+    }, ("name", "binary"), meta=APP_ONLY),
+    tool("app_toggle_adapter", "Set adapter availability.", {"name": STRING, "enabled": BOOL}, ("name",), meta=APP_ONLY),
+    tool("app_delete_adapter", "Remove a demo adapter.", {"name": STRING}, ("name",), meta=APP_ONLY),
+    tool("app_doctor", "Run console diagnostics.", meta=APP_ONLY),
+    tool("app_list_dispatches", "List dispatch receipts.", {"limit": COUNT}, meta=APP_ONLY),
+    tool("app_get_dispatch", "Read a dispatch receipt.", {"dispatch_id": STRING}, ("dispatch_id",), meta=APP_ONLY),
     tool("list_hosts_and_gpus", "Check configured hosts and GPU availability."),
     tool("list_adapters", "List configured agent adapters."),
     tool("list_sessions", "Find recent agent sessions.", {"host": STRING, "adapter": STRING, "limit": COUNT}),
@@ -99,6 +154,18 @@ class McpStdioServer:
     def __init__(self, hub):
         self.hub = hub
         self._tools = {
+            "open_console": self._open_console,
+            "app_get_overview": self._overview,
+            "app_get_connect_info": self._connect_info,
+            "app_probe_host": hub.probe_host,
+            "app_add_host": hub.add_host,
+            "app_delete_host": hub.delete_host,
+            "app_add_adapter": lambda **args: hub.add_adapter(args),
+            "app_toggle_adapter": hub.toggle_adapter,
+            "app_delete_adapter": self._delete_adapter,
+            "app_doctor": hub.doctor,
+            "app_list_dispatches": hub.list_dispatches,
+            "app_get_dispatch": hub.get_dispatch,
             "list_hosts_and_gpus": lambda: hub.list_hosts(probe=True),
             "list_adapters": hub.list_adapters,
             "list_sessions": hub.list_sessions,
@@ -110,6 +177,22 @@ class McpStdioServer:
         self._resources = dict(zip(RESOURCES, (
             hub.get_overview, hub.list_hosts, hub.list_adapters, lambda: build_agent_card(hub),
         )))
+
+    def _overview(self):
+        return {"health": {"ok": True, "version": __version__}, "meta": console_meta(self.hub),
+                "overview": self.hub.get_overview()}
+
+    def _open_console(self, view=None, host=None, adapter=None):
+        return {"view": view or "deck", "host": host, "adapter": adapter, **self._overview()}
+
+    def _connect_info(self, client="antigravity"):
+        return {"client": client, "snippet": self.hub.render_mcp_snippet(client),
+                "agent_card": build_agent_card(self.hub), "meta": console_meta(self.hub)}
+
+    def _delete_adapter(self, name):
+        if not getattr(self.hub, "demo_mode", False):
+            raise ValueError("Deleting adapters is only supported in demo mode")
+        return self.hub.delete_adapter(name)
 
     def _dispatch(self, method, params):
         if method == "initialize":
@@ -131,7 +214,7 @@ class McpStdioServer:
                 raise RpcError(-32602, "Invalid tool arguments")
             try:
                 result = self._tools[name](**arguments)
-            except (KeyError, TypeError, ValueError, RuntimeError, OSError) as exc:
+            except (GuardrailViolation, KeyError, TypeError, ValueError, RuntimeError, OSError) as exc:
                 return {"content": [{"type": "text", "text": str(exc)}], "isError": True}
             return {
                 "content": [{"type": "text", "text": json.dumps(result, ensure_ascii=False)}],
@@ -141,9 +224,11 @@ class McpStdioServer:
         if method == "resources/list":
             return {"resources": [
                 {"uri": uri, "name": name, "mimeType": "application/json"} for uri, name in RESOURCES.items()
-            ]}
+            ] + [{**UI_RESOURCE, "name": "Polyphonia Console"}]}
         if method == "resources/read":
             uri = params.get("uri")
+            if uri == UI_URI:
+                return {"contents": [{**UI_RESOURCE, "text": app_html()}]}
             if not isinstance(uri, str) or uri not in self._resources:
                 raise RpcError(-32002, "Resource not found")
             return {"contents": [{

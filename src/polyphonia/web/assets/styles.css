@@ -1579,3 +1579,29 @@ button { cursor: pointer; }
   .card { padding: 16px; }
   .topbar-actions .ghost-btn span[data-i18n="btnRefresh"] { display: none; }
 }
+
+html.is-mcp-app {
+  --bg: var(--color-background-primary, Canvas);
+  --bg-glass: var(--bg);
+  --bg-elevated: var(--color-background-secondary, var(--bg));
+  --bg-subtle: var(--color-background-tertiary, var(--bg-elevated));
+  --bg-inset: var(--bg-subtle);
+  --ink: var(--color-text-primary, CanvasText);
+  --ink-secondary: var(--color-text-secondary, var(--ink));
+  --ink-muted: var(--color-text-tertiary, var(--ink-secondary));
+  --border: var(--color-border-secondary, GrayText);
+  --border-strong: var(--color-border-primary, var(--border));
+  font-family: var(--font-sans, system-ui);
+}
+
+@media (max-width: 600px) {
+  .is-mcp-app .shell { padding-inline: 10px; }
+  .is-mcp-app .card { min-width: 0; padding: 12px; }
+  .is-mcp-app .deck-grid, .is-mcp-app .connect-grid,
+  .is-mcp-app .session-grid { grid-template-columns: minmax(0, 1fr); }
+  .is-mcp-app .peek-head, .is-mcp-app .peek-actions,
+  .is-mcp-app .session-foot, .is-mcp-app .session-actions,
+  .is-mcp-app .composer-foot { flex-wrap: wrap; }
+  .is-mcp-app .shell { overflow-wrap: anywhere; }
+  .is-mcp-app .shell :is(select, input, pre, .segmented) { max-width: 100%; }
+}

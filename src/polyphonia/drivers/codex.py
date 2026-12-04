@@ -321,7 +321,7 @@ class CodexDriver(AgentDriver):
             return dispatch_result(CommandResult(**data, duration_ms=0), "queued", thread_id=target_session)
         sandbox = "read-only" if policy.mode == "read_only" else "workspace-write"
         result = transport.run(
-            ["codex", "--no-daemon", "exec", "--ephemeral", "-s", sandbox, "-C", cwd, "-"],
+            ["codex", "--no-daemon", "exec", "-s", sandbox, "-C", cwd, "-"],
             stdin_bytes=prompt.encode("utf-8"), timeout=policy.timeout_sec,
         )
         return dispatch_result(result)

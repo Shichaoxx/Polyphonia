@@ -25,6 +25,9 @@
       sessionsTitle: "会话",
       searchSessions: "搜索标题、目录或 ID…",
       peekReadOnly: "只读",
+      sendToChat: "发送到对话",
+      trackInChat: "新会话跟踪",
+      trackingStarted: "已在新对话中开始跟踪",
       btnUseTarget: "发往此会话",
       composerTitle: "派单",
       tabStandard: "任务",
@@ -135,6 +138,9 @@
       sessionsTitle: "Sessions",
       searchSessions: "Search title, path, or ID…",
       peekReadOnly: "Read-only",
+      sendToChat: "Send to chat",
+      trackInChat: "Track in chat",
+      trackingStarted: "Tracking started in a new chat",
       btnUseTarget: "Reply here",
       composerTitle: "Dispatch",
       tabStandard: "Task",
@@ -226,9 +232,19 @@
     },
   };
 
+  const bridge = window.__POLYPHONIA_BRIDGE__;
+
+  function readPreference(key) {
+    try { return localStorage.getItem(key); } catch { return null; }
+  }
+
+  function writePreference(key, value) {
+    try { localStorage.setItem(key, value); } catch { /* Storage is optional in embedded views. */ }
+  }
+
   const state = {
-    lang: localStorage.getItem("polyphonia.lang") || "zh",
-    theme: localStorage.getItem("polyphonia.theme") || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"),
+    lang: readPreference("polyphonia.lang") || "zh",
+    theme: readPreference("polyphonia.theme") || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"),
     view: "deck",
     overview: { hosts: [], adapters: [], sessions: [], recent_dispatches: [] },
     meta: null,
@@ -362,6 +378,7 @@
   }
 
   async function api(path, options = {}) {
+    if (bridge) return bridge.api(path, options);
     const init = { method: options.method || "GET", headers: {} };
     if (options.body !== undefined) {
       init.headers["Content-Type"] = "application/json";
@@ -421,12 +438,12 @@
     // 亮色显示月亮提示切换暗色，暗色显示太阳提示切换亮色 / Show moon in light mode and sun in dark mode
     setSvgHidden($("themeIconSun"), state.theme !== "dark");
     setSvgHidden($("themeIconMoon"), state.theme === "dark");
-    localStorage.setItem("polyphonia.theme", state.theme);
+    if (!bridge) writePreference("polyphonia.theme", state.theme);
   }
 
   function applyI18n() {
     document.documentElement.lang = state.lang === "zh" ? "zh-CN" : "en";
-    localStorage.setItem("polyphonia.lang", state.lang);
+    writePreference("polyphonia.lang", state.lang);
     document.querySelectorAll("[data-i18n]").forEach((el) => {
       el.textContent = t(el.dataset.i18n);
     });
@@ -718,8 +735,10 @@
 
   // 渲染派单或预检回执 / Render dispatch or dry-run receipt inline
   function renderReceipt(record) {
-    const box = $("receiptBox");
-    box.hidden = false;
+    const box = $("receiptContent");
+    $("receiptBox").hidden = false;
+    const status = record.dry_run ? (record.allowed ? "Dry run passed" : "Dry run blocked") : record.status;
+    setChatSummary("receiptChatBtn", [record.host, record.adapter, status, record.dispatch_id].filter(Boolean).join(" · "));
     if (record.dry_run) {
       const ok = Boolean(record.allowed);
       const badge = ok
@@ -895,10 +914,11 @@
     dot.classList.toggle("is-crimson", !online);
   }
 
-  async function refreshOverview(silent = false) {
+  async function refreshOverview(silent = false, initial = false) {
     if (!silent) $("refreshBtn").classList.add("is-spinning");
     try {
-      const [health, overview, meta] = await Promise.all([
+      const launch = initial && bridge ? await bridge.initialState() : null;
+      const [health, overview, meta] = launch ? [launch.health, launch.overview, launch.meta] : await Promise.all([
         api("/api/health"),
         api("/api/overview"),
         api("/api/meta").catch(() => null),
@@ -908,7 +928,20 @@
       const isDemo = Boolean(meta && meta.demo);
       $("versionTag").textContent = isDemo ? `v${health.version} · Demo` : `v${health.version}`;
       state.overview = overview;
+      if (launch?.host && overview.hosts.some(h => h.name === launch.host)) {
+        state.selectedHost = state.sessionHostFilter = launch.host;
+      }
+      if (launch?.adapter && overview.adapters.some(a => a.name === launch.adapter && a.supports_sessions)) {
+        state.sessionAdapterFilter = launch.adapter;
+      }
       renderAll();
+      if (launch) {
+        if (overview.hosts.some(h => h.enabled && h.name === launch.host)) $("dispatchHost").value = launch.host;
+        if (overview.adapters.some(a => a.enabled && a.name === launch.adapter)) $("dispatchAdapter").value = launch.adapter;
+        renderCwdChips();
+        renderContractPreview();
+        setView(launch.view || "deck");
+      }
     } catch (err) {
       setConnectionStatus(false);
       if (!silent) showToast(err.message);
@@ -918,19 +951,36 @@
   }
 
   // 只读窥探会话 / Read-only session peek
+  let peekRequest = 0;
   async function openPeek(host, adapter, sessionId) {
+    const request = ++peekRequest;
     const drawer = $("peekDrawer");
+    setChatSummary("peekChatBtn", "");
+    setChatSummary("peekTrackBtn", "");
     drawer.hidden = false;
     $("peekTitle").textContent = state.lang === "zh" ? "正在只读读取会话记录…" : "Reading session turns…";
     $("peekMeta").textContent = `${host} / ${adapter} / ${sessionId}`;
     $("peekTurns").innerHTML = "";
     try {
       const data = await api(`/api/sessions/${encodeURIComponent(host)}/${encodeURIComponent(adapter)}/${encodeURIComponent(sessionId)}/peek?tail=8`);
+      if (request !== peekRequest) return;
       const sess = data.session || {};
       state.activePeek = { host, adapter, session_id: sessionId, cwd: sess.cwd || "" };
       $("peekTitle").textContent = sess.title || sessionId;
       $("peekMeta").textContent = `${host} · ${adapter} · ${sess.cwd || "—"} · ${sessionId}`;
       const turns = data.turns || [];
+      const lastMessage = String(turns.at(-1)?.message || "").slice(0, 200);
+      setChatSummary("peekChatBtn", [host, adapter, sess.title || sessionId, lastMessage].filter(Boolean).join(" · "));
+      if (bridge) {
+        const latest = turns.slice(-4).map(turn => ({
+          type: turn.type || "message",
+          text: String(turn.message || turn.text || "").slice(0, 400),
+        }));
+        setChatSummary("peekTrackBtn", [
+          "Use Polyphonia to track this external session and continue it when asked.",
+          JSON.stringify({ ...state.activePeek, latest_turns: latest }),
+        ].join("\n"));
+      }
       if (!turns.length) {
         $("peekTurns").innerHTML = `<div class="empty-hint">${esc(t("noTurns"))}</div>`;
       } else {
@@ -962,6 +1012,7 @@
       renderSessions();
       drawer.scrollIntoView({ behavior: "smooth", block: "nearest" });
     } catch (err) {
+      if (request !== peekRequest) return;
       setConnectionStatus(false);
       $("peekTitle").textContent = state.lang === "zh" ? "读取失败" : "Peek failed";
       $("peekTurns").innerHTML = `<div class="empty-hint" style="color:var(--crimson)">${esc(err.message)}</div>`;
@@ -969,6 +1020,7 @@
   }
 
   function closePeek() {
+    ++peekRequest;
     $("peekDrawer").hidden = true;
     state.activePeek = null;
     renderSessions();
@@ -1464,9 +1516,46 @@
     });
   }
 
+  function setChatSummary(id, summary) {
+    if (!bridge) return;
+    const button = $(id);
+    button.dataset.summary = summary;
+    button.hidden = !summary || !bridge.getCapabilities().message;
+  }
+
+  if (bridge) {
+    document.documentElement.classList.add("is-mcp-app");
+    const trackButton = $("peekTrackBtn");
+    trackButton.addEventListener("click", async () => {
+      trackButton.disabled = true;
+      try {
+        await bridge.trackInNewConversation(trackButton.dataset.summary);
+        showToast(t("trackingStarted"));
+      } catch (err) {
+        showToast(err.message);
+      } finally {
+        trackButton.disabled = false;
+      }
+    });
+    for (const id of ["peekChatBtn", "receiptChatBtn"]) {
+      $(id).addEventListener("click", async () => {
+        try { await bridge.sendMessage($(id).dataset.summary); }
+        catch (err) { showToast(err.message); }
+      });
+    }
+    window.addEventListener("polyphonia:host-context", ({ detail }) => {
+      if (detail.theme) {
+        state.theme = detail.theme;
+        $("themeBtn").hidden = true;
+        applyTheme();
+      }
+      for (const id of ["peekChatBtn", "peekTrackBtn", "receiptChatBtn"]) setChatSummary(id, $(id).dataset.summary || "");
+    });
+  }
+
   // 启动初始化 / Bootstrapping
   applyTheme();
   bindEvents();
   applyI18n();
-  refreshOverview();
+  refreshOverview(false, true);
 })();

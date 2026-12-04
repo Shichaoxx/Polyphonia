@@ -16,3 +16,4 @@ polyphonia.yaml
 
 # macOS 元数据 / macOS metadata
 .DS_Store
+mcp-app/node_modules/

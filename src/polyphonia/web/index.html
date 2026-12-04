@@ -141,6 +141,8 @@
                 <p class="peek-meta mono" id="peekMeta">—</p>
               </div>
               <div class="peek-actions">
+                <button class="subtle-btn" id="peekChatBtn" type="button" data-i18n="sendToChat" hidden>发送到对话</button>
+                <button class="subtle-btn" id="peekTrackBtn" type="button" data-i18n="trackInChat" hidden>新会话跟踪</button>
                 <button class="subtle-btn" id="peekRefreshBtn" type="button" data-i18n="btnRefresh">刷新</button>
                 <button class="subtle-btn" id="peekTargetBtn" type="button" data-i18n="btnUseTarget">发往此会话</button>
                 <button class="icon-btn" id="peekCloseBtn" type="button" aria-label="Close" title="Esc">×</button>
@@ -256,7 +258,10 @@
             </div>
           </form>
 
-          <div class="receipt-box" id="receiptBox" hidden></div>
+          <div class="receipt-box" id="receiptBox" hidden>
+            <div id="receiptContent"></div>
+            <button class="subtle-btn" id="receiptChatBtn" type="button" data-i18n="sendToChat" hidden>发送到对话</button>
+          </div>
         </section>
       </div>
     </div>

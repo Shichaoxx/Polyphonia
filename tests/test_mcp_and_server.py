@@ -10,6 +10,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from polyphonia import __version__
+from polyphonia.guardrails import GuardrailViolation
 from polyphonia.hub import PolyphoniaHub
 from polyphonia.mcp_server import McpStdioServer, read_message
 from polyphonia.server import create_server
@@ -83,7 +84,7 @@ class McpTests(ApiFixture):
                 results = {response["id"]: response["result"] for response in replies}
                 self.assertEqual(results[1]["protocolVersion"], "2025-06-18")
                 self.assertEqual(results[1]["serverInfo"]["version"], __version__)
-                self.assertEqual(len(results[3]["tools"]), 7)
+                self.assertEqual(len(results[3]["tools"]), 19)
                 self.assertTrue(results[4]["structuredContent"]["items"][0]["gpus"][0]["is_free"])
                 self.assertEqual(len(results[5]["structuredContent"]["items"]), 9)
                 receipt = results[6]["structuredContent"]
@@ -93,7 +94,7 @@ class McpTests(ApiFixture):
                 self.assertEqual(results[7]["structuredContent"]["policy"]["gpu_policy"], "forbid")
                 self.assertEqual(results[8]["structuredContent"]["items"][0]["session_id"], "fixture-thread")
                 self.assertEqual(results[9]["structuredContent"]["turns"][0]["message"], "Ready")
-                self.assertEqual(len(results[10]["resources"]), 4)
+                self.assertEqual(len(results[10]["resources"]), 5)
                 self.assertIn("recent_dispatches", json.loads(results[11]["contents"][0]["text"]))
                 self.assertEqual(json.loads(results[12]["contents"][0]["text"])[0]["name"], "local")
                 self.assertEqual(len(json.loads(results[13]["contents"][0]["text"])), 9)
@@ -102,6 +103,81 @@ class McpTests(ApiFixture):
                     "dispatch_id": receipt["dispatch_id"],
                 })], framed)
                 self.assertEqual(awaited["result"]["structuredContent"]["status"], "completed")
+
+    def result(self, method, **params):
+        [response] = self.round_trip([self.rpc(method, 1, **params)], False)
+        return response["result"]
+
+    def call(self, tool_name, **arguments):
+        result = self.result("tools/call", name=tool_name, arguments=arguments)
+        self.assertFalse(result["isError"], result["content"])
+        return result["structuredContent"]
+
+    def test_native_entrypoints_and_app_visibility(self):
+        tools = {t["name"]: t for t in self.result("tools/list")["tools"]}
+        entry = tools["open_console"]
+        self.assertEqual(entry["title"], "Polyphonia")
+        self.assertEqual(entry["_meta"]["ui"]["resourceUri"], "ui://polyphonia/console.html")
+        self.assertEqual(entry["_meta"]["com.google.antigravity/ui"]["entrypoints"], [
+            {"type": "aux_pane", "title": "Polyphonia"}, {"type": "global", "title": "Polyphonia"},
+        ])
+        self.assertEqual(entry["inputSchema"]["required"], [])
+        self.assertEqual({name for name, t in tools.items() if t.get("_meta", {}).get("ui", {}).get("visibility") == ["app"]},
+                         {"app_get_overview", "app_get_connect_info", "app_probe_host", "app_add_host",
+                          "app_delete_host", "app_add_adapter", "app_toggle_adapter", "app_delete_adapter",
+                          "app_doctor", "app_list_dispatches", "app_get_dispatch"})
+        launch = self.call("open_console")
+        self.assertEqual((launch["view"], launch["host"], launch["adapter"]), ("deck", None, None))
+        self.assertEqual(launch["health"], {"ok": True, "version": __version__})
+        self.assertEqual(launch["meta"]["config_path"], str(self.hub.config.path))
+        launch = self.call("open_console", view="ledger", host="local", adapter="codex")
+        self.assertEqual((launch["view"], launch["host"], launch["adapter"]), ("ledger", "local", "codex"))
+        self.assertEqual(self.call("app_get_overview")["overview"].keys(), launch["overview"].keys())
+
+    def test_app_html_and_iteration_override(self):
+        uri = "ui://polyphonia/console.html"
+        attrs = {"uri": uri, "mimeType": "text/html;profile=mcp-app", "_meta": {"ui": {"prefersBorder": False}}}
+        self.assertIn({**attrs, "name": "Polyphonia Console"}, self.result("resources/list")["resources"])
+        path = self.directory / "iteration.html"
+        with patch.dict(os.environ, {"POLYPHONIA_APP_HTML": str(path)}):
+            [content] = self.result("resources/read", uri=uri)["contents"]
+            html = content.pop("text")
+            self.assertEqual(content, attrs)
+            self.assertIn("window.__POLYPHONIA_MCP_APP__ = true", html)
+            self.assertLess(len(html.encode()), 1024 * 1024)
+            self.assertNotRegex(html, r"<link\b|<script\b[^>]*\bsrc=")
+            path.write_text("<p>工作台</p>", encoding="utf-8")
+            self.assertEqual(self.result("resources/read", uri=uri)["contents"], [{**attrs, "text": "<p>工作台</p>"}])
+
+    def test_app_operations(self):
+        info = self.call("app_get_connect_info")
+        self.assertEqual(info["client"], "antigravity")
+        self.assertEqual(info["agent_card"]["name"], "Polyphonia")
+        self.assertIn("mcp_servers.polyphonia", self.call("app_get_connect_info", client="codex")["snippet"])
+        self.call("app_add_host", name="fixture")
+        self.assertTrue(self.call("app_probe_host", name="fixture")["reachable"])
+        self.assertTrue(self.call("app_delete_host", name="fixture")["deleted"])
+        self.call("app_add_adapter", name="fixture", binary="helper")
+        self.assertFalse(self.call("app_toggle_adapter", name="fixture", enabled=False)["enabled"])
+        error = self.result("tools/call", name="app_delete_adapter", arguments={"name": "fixture"})
+        self.assertTrue(error["isError"])
+        self.assertEqual(error["content"][0]["text"], "Deleting adapters is only supported in demo mode")
+        with patch.object(self.hub, "demo_mode", True, create=True), patch.object(
+            self.hub, "delete_adapter", create=True, return_value={"deleted": True}
+        ) as delete:
+            self.assertTrue(self.call("app_delete_adapter", name="fixture")["deleted"])
+            delete.assert_called_once_with("fixture")
+        host = FixtureHost(self.hub.config.hosts["local"])
+        host.run_python.return_value = "3.11"
+        with patch.object(self.hub, "_transport_factory", return_value=host):
+            self.assertIn("ledger", self.call("app_doctor"))
+        receipt = self.call("dispatch_task", **self.target, prompt="inspect")
+        self.assertEqual(self.call("app_list_dispatches", limit=1)["items"], [receipt])
+        self.assertEqual(self.call("app_get_dispatch", dispatch_id=receipt["dispatch_id"]), receipt)
+        with patch.object(self.hub, "probe_host", side_effect=GuardrailViolation("scope", "outside scope")):
+            result = self.result("tools/call", name="app_probe_host", arguments={"name": "local"})
+            self.assertTrue(result["isError"])
+            self.assertEqual(result["content"][0]["text"], "outside scope")
 
     def test_rpc_errors_and_recovery(self):
         source = io.BytesIO(b'{bad json\n{"jsonrpc":"2.0","id":2,"method":"unknown"}\n'

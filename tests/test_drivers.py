@@ -162,13 +162,13 @@ class CodexTests(unittest.TestCase):
                 self.assertEqual((result["status"], result["output"]), (status, output))
         self.assertTrue(self.driver.await_turn(self.transport, "thread-1", timeout_sec=0)["timed_out"])
 
-    def test_ephemeral_dispatch_sends_prompt_via_stdin_and_selects_sandbox(self):
+    def test_persistent_dispatch_sends_prompt_via_stdin_and_selects_sandbox(self):
         for mode, sandbox in (("read_only", "read-only"), ("write", "workspace-write")):
             with self.subTest(mode=mode):
                 prompt = "$(literal) `literal`\n'quoted'"
                 result = self.driver.dispatch(self.transport, "node", prompt, "/srv/repo", DispatchPolicy(mode=mode))
                 (argv,), kwargs = self.transport.run.call_args
-                self.assertEqual(argv, ["codex", "--no-daemon", "exec", "--ephemeral", "-s", sandbox, "-C", "/srv/repo", "-"])
+                self.assertEqual(argv, ["codex", "--no-daemon", "exec", "-s", sandbox, "-C", "/srv/repo", "-"])
                 self.assertTrue(kwargs["stdin_bytes"].decode().endswith(prompt))
                 self.assertEqual(result["status"], "completed")
 
