@@ -83,8 +83,8 @@
           <button class="seg-btn" type="button" data-sess-status="idle" data-i18n="stIdle">空闲</button>
         </div>
         <div class="tree-filters">
-          <select id="sessionHostFilter" aria-label="Filter by host"></select>
-          <select id="sessionAdapterFilter" aria-label="Filter by adapter"></select>
+          <select id="sessionHostFilter" data-opt-picker="host" aria-label="Filter by host"></select>
+          <select id="sessionAdapterFilter" data-opt-picker="adapter" aria-label="Filter by adapter"></select>
         </div>
       </div>
       <div id="sessionList"></div>
@@ -113,11 +113,11 @@
           <div class="routing">
             <label class="field">
               <span class="field-label" data-i18n="lblHost">主机</span>
-              <select class="field-select" id="dispatchHost" required></select>
+              <select class="field-select" id="dispatchHost" data-opt-picker="host" required></select>
             </label>
             <label class="field">
               <span class="field-label" data-i18n="lblAdapter">适配器</span>
-              <select class="field-select" id="dispatchAdapter" required></select>
+              <select class="field-select" id="dispatchAdapter" data-opt-picker="adapter" required></select>
             </label>
             <label class="field">
               <span class="field-label" data-i18n="lblCwd">工作目录</span>
@@ -151,13 +151,13 @@
             </div>
             <label class="policy-pill">
               <span data-i18n="lblSandbox">权限</span>
-              <select id="policyMode">
+              <select id="policyMode" data-opt-picker="mode">
                 <option value="read_only" data-i18n="modeReadOnly">只读</option>
                 <option value="write" data-i18n="modeWrite">可写</option>
               </select>
             </label>
             <label class="policy-pill">GPU
-              <select id="gpuPolicy">
+              <select id="gpuPolicy" data-opt-picker="gpu">
                 <option value="forbid" data-i18n="gpuForbid">禁用</option>
                 <option value="allow" data-i18n="gpuAllow">允许</option>
                 <option value="require_free" data-i18n="gpuRequireFree">需空闲卡</option>

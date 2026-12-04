@@ -646,6 +646,9 @@
       if (prevDispatchHost !== $("dispatchHost").value) $("dispatchCwd").value = "";
       closePeek();
     }
+    for (const id of ["dispatchHost", "dispatchAdapter", "sessionHostFilter", "sessionAdapterFilter"]) {
+      pickerSync.get(id)?.();
+    }
     renderCwdChips();
   }
 
@@ -663,6 +666,168 @@
     codex: "#10b981", "claude-code": "#f59e0b", pi: "#8b5cf6", hermes: "#06b6d4", antigravity: "#3b82f6",
   }));
   const color = adapter => colors.get(adapter) || "#64748b";
+  const pickerSync = new Map();
+  let openPicker = null;
+  const pickerTitles = {host: "lblHost", adapter: "lblAdapter", mode: "lblSandbox", gpu: "lblGpuPolicy"};
+  const pickerSvg = path => `<svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg>`;
+
+  function optionDetails(kind, value) {
+    if (kind === "adapter" && value) {
+      const adapter = state.overview.adapters.find(a => a.name === value);
+      const native = ["codex", "antigravity"].includes(adapter?.driver);
+      return {dot: color(value), badge: native ? (state.lang === "zh" ? "原生" : "Native") : "CLI"};
+    }
+    if (kind === "host" && value) {
+      const host = state.overview.hosts.find(h => h.name === value);
+      const gpus = host?.gpus || [];
+      const badge = gpus.length ? `${gpus.filter(g => g.is_free).length}/${gpus.length} GPU` : host?.kind;
+      return {dot: host?.reachable ? "var(--sage)" : "var(--ochre)", badge: badge === "ssh" ? "SSH" : badge};
+    }
+    return {dot: value ? "var(--mineral)" : "var(--ink-muted)"};
+  }
+
+  function enhanceSelect(selectEl, {kind, upward}) {
+    const wrapper = document.createElement("span");
+    wrapper.className = "opt-picker";
+    const trigger = document.createElement("button");
+    trigger.className = "opt-trigger";
+    trigger.type = "button";
+    trigger.id = selectEl.id + "-trigger";
+    trigger.setAttribute("role", "combobox");
+    trigger.setAttribute("aria-expanded", "false");
+    trigger.innerHTML = `<i class="opt-dot"></i><span class="opt-label"></span>${pickerSvg("m4 6 4 4 4-4")}`;
+    const label = selectEl.closest("label");
+    if (label) label.htmlFor = trigger.id;
+    selectEl.before(wrapper);
+    wrapper.append(selectEl, trigger);
+    selectEl.tabIndex = -1;
+    selectEl.setAttribute("aria-hidden", "true");
+
+    // A body-level menu escapes the dock's blur and scrolling containment.
+    const menu = document.createElement("div");
+    menu.className = "opt-menu";
+    menu.id = selectEl.id + "-menu";
+    menu.dataset.direction = upward ? "up" : "down";
+    menu.setAttribute("role", "listbox");
+    menu.hidden = true;
+    document.body.append(menu);
+    trigger.setAttribute("aria-controls", menu.id);
+    let active = -1;
+
+    function position() {
+      const rect = trigger.getBoundingClientRect();
+      const gap = upward ? 8 : 6;
+      const available = upward ? rect.top : innerHeight - rect.bottom;
+      menu.style.maxHeight = Math.max(0, Math.min(280, available - gap - 6)) + "px";
+      menu.style.left = Math.max(6, Math.min(rect.left, innerWidth - menu.offsetWidth - 6)) + "px";
+      if (upward) menu.style.bottom = innerHeight - rect.top + gap + "px";
+      else menu.style.top = rect.bottom + gap + "px";
+    }
+
+    function highlight(index) {
+      const previous = menu.querySelector(".is-active");
+      previous?.classList.remove("is-active");
+      active = index;
+      const row = menu.querySelector(`[data-index="${index}"]`);
+      if (row) {
+        row.classList.add("is-active");
+        trigger.setAttribute("aria-activedescendant", row.id);
+        row.scrollIntoView({block: "nearest"});
+      } else trigger.removeAttribute("aria-activedescendant");
+    }
+
+    function close() {
+      menu.hidden = true;
+      trigger.setAttribute("aria-expanded", "false");
+      trigger.removeAttribute("aria-activedescendant");
+      openPicker = null;
+    }
+
+    function sync() {
+      const title = t(pickerTitles[kind]);
+      const selected = selectEl.options[selectEl.selectedIndex];
+      const caption = selected?.label || "—";
+      trigger.querySelector(".opt-label").textContent = caption;
+      trigger.style.setProperty("--opt-dot", optionDetails(kind, selectEl.value).dot);
+      trigger.setAttribute("aria-label", `${title} · ${caption}`);
+      trigger.disabled = selectEl.disabled || !selectEl.options.length;
+      if (menu.hidden) return;
+      if (trigger.disabled) return close();
+      menu.setAttribute("aria-label", title);
+      menu.innerHTML = `<div class="opt-heading" aria-hidden="true">${esc(title)}</div>` +
+        Array.from(selectEl.options, (option, index) => {
+          const {dot, badge} = optionDetails(kind, option.value);
+          return `<div role="option" class="opt-item" id="${menu.id}-${index}" data-index="${index}" aria-selected="${option.selected}" aria-disabled="${option.disabled}">
+            <i class="opt-dot" style="--opt-dot:${dot}"></i><span class="opt-label">${esc(option.label)}</span>
+            ${badge ? `<small>${esc(badge)}</small>` : ""}${option.selected ? pickerSvg("m3 8 3 3 7-7") : ""}
+          </div>`;
+        }).join("");
+      position();
+      highlight(selectEl.selectedIndex);
+    }
+
+    function open() {
+      openPicker?.close();
+      trigger.focus({preventScroll: true});
+      menu.hidden = false;
+      openPicker = {close, position, trigger, menu};
+      trigger.setAttribute("aria-expanded", "true");
+      sync();
+    }
+
+    function choose(index) {
+      const option = selectEl.options[index];
+      if (!option || option.disabled) return;
+      selectEl.selectedIndex = index;
+      close();
+      trigger.focus({preventScroll: true});
+      selectEl.dispatchEvent(new Event("change", {bubbles: true}));
+    }
+
+    trigger.addEventListener("click", () => menu.hidden ? open() : close());
+    trigger.addEventListener("blur", () => { if (!menu.hidden) close(); });
+    menu.addEventListener("mousedown", ev => ev.preventDefault());
+    menu.addEventListener("click", ev => {
+      const row = ev.target.closest(".opt-item");
+      if (row) choose(Number(row.dataset.index));
+    });
+    trigger.addEventListener("keydown", ev => {
+      if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
+        ev.preventDefault();
+        if (menu.hidden) return open();
+        const step = ev.key === "ArrowDown" ? 1 : -1;
+        let next = active < 0 && step < 0 ? selectEl.options.length : active;
+        do { next += step; } while (selectEl.options[next]?.disabled);
+        if (selectEl.options[next]) highlight(next);
+      } else if (!menu.hidden && ["Enter", " ", "Escape"].includes(ev.key)) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (ev.key === "Escape") close();
+        else choose(active);
+      }
+    });
+    selectEl.addEventListener("change", sync);
+    selectEl.addEventListener("focus", () => trigger.focus());
+    pickerSync.set(selectEl.id, sync);
+    sync();
+  }
+
+  function setPickerValue(id, value) {
+    $(id).value = value;
+    pickerSync.get(id)?.();
+  }
+
+  function initPickers() {
+    document.querySelectorAll("select[data-opt-picker]").forEach(select => {
+      enhanceSelect(select, {kind: select.dataset.optPicker, upward: !!select.closest(".composer-dock")});
+    });
+    document.addEventListener("pointerdown", ev => {
+      if (openPicker && !openPicker.menu.contains(ev.target) && !openPicker.trigger.contains(ev.target)) openPicker.close();
+    });
+    document.addEventListener("scroll", () => openPicker?.position(), true);
+    window.addEventListener("resize", () => openPicker?.position());
+  }
+
   const sessionKey = s => JSON.stringify([s.host, s.adapter, s.session_id]);
   const repoLabel = cwd => (cwd || "").split("/").filter(Boolean).pop() || cwd || "—";
   const collapsed = new Set();
@@ -796,8 +961,8 @@
     $("dispatchLabel").textContent = isReview ? t("btnCrossReview") : t("btnDispatch");
 
     $("policyMode").disabled = $("gpuPolicy").disabled = isReview;
-    $("policyMode").value = isReview ? "read_only" : state.policyMode;
-    $("gpuPolicy").value = isReview ? "forbid" : state.gpuPolicy;
+    setPickerValue("policyMode", isReview ? "read_only" : state.policyMode);
+    setPickerValue("gpuPolicy", isReview ? "forbid" : state.gpuPolicy);
     $("minGpusField").hidden = isReview || state.gpuPolicy !== "require_free";
     $("clearTargetSessionBtn").hidden = !$("dispatchTargetSession").value.trim();
     renderChat();
@@ -1001,8 +1166,8 @@
       }
       renderAll();
       if (launch) {
-        if (overview.hosts.some(h => h.enabled && h.name === launch.host)) { $("dispatchHost").value = launch.host; $("dispatchCwd").value = ""; }
-        if (overview.adapters.some(a => a.enabled && a.name === launch.adapter)) $("dispatchAdapter").value = launch.adapter;
+        if (overview.hosts.some(h => h.enabled && h.name === launch.host)) { setPickerValue("dispatchHost", launch.host); $("dispatchCwd").value = ""; }
+        if (overview.adapters.some(a => a.enabled && a.name === launch.adapter)) setPickerValue("dispatchAdapter", launch.adapter);
         renderCwdChips();
         renderChat();
         setView(launch.view || "deck");
@@ -1024,8 +1189,8 @@
     state.activePeek = session;
     if (!sessionChats.has(key)) sessionChats.set(key, conversation());
     chat = sessionChats.get(key);
-    $("dispatchHost").value = host;
-    $("dispatchAdapter").value = adapter;
+    setPickerValue("dispatchHost", host);
+    setPickerValue("dispatchAdapter", adapter);
     $("dispatchCwd").value = session.cwd || "";
     $("dispatchTargetSession").value = sessionId;
     chat.loading = !background;
@@ -1130,9 +1295,9 @@
         const name = selectBtn.dataset.selectHost;
         state.selectedHost = state.selectedHost === name ? "" : name;
         state.sessionHostFilter = state.selectedHost;
-        $("sessionHostFilter").value = state.selectedHost;
+        setPickerValue("sessionHostFilter", state.selectedHost);
         if (state.selectedHost) {
-          $("dispatchHost").value = state.selectedHost;
+          setPickerValue("dispatchHost", state.selectedHost);
           $("dispatchCwd").value = "";
           closePeek();
           renderCwdChips();
@@ -1597,6 +1762,7 @@
 
   // 启动初始化 / Bootstrapping
   applyTheme();
+  initPickers();
   bindEvents();
   applyI18n();
   refreshOverview(false, true);
