@@ -22,7 +22,7 @@
       kpiGpus: "空闲 GPU",
       kpiVoices: "已启用适配器",
       kpiSessions: "会话",
-      sessionsTitle: "会话",
+      sessionsTitle: "会话", groupAgent: "按 Agent", groupHost: "按主机",
       searchSessions: "搜索标题、目录或主机…",
       peekReadOnly: "只读",
       sendToChat: "发送到对话",
@@ -135,7 +135,7 @@
       kpiGpus: "Free GPUs",
       kpiVoices: "Adapters on",
       kpiSessions: "Sessions",
-      sessionsTitle: "Sessions",
+      sessionsTitle: "Sessions", groupAgent: "Agent", groupHost: "Host",
       searchSessions: "Search title, path, or host…",
       peekReadOnly: "Read-only",
       sendToChat: "Send to chat",
@@ -255,6 +255,7 @@
     sessionAdapterFilter: "",
     sessionStatusFilter: "",
     sessionSearch: "",
+    groupBy: "agent",
     hostTheme: null,
     autoRefresh: false,
     autoRefreshTimer: null,
@@ -663,9 +664,11 @@
   }
 
   const colors = new Map(Object.entries({
-    codex: "#10b981", "claude-code": "#f59e0b", pi: "#8b5cf6", hermes: "#06b6d4", antigravity: "#3b82f6",
+    codex: "#22c55e", "claude-code": "#f97316", antigravity: "#3b82f6", pi: "#a855f7",
+    hermes: "#06b6d4", "gemini-cli": "#eab308", "kimi-code": "#eab308",
   }));
-  const color = adapter => colors.get(adapter) || "#64748b";
+  const color = adapter => colors.get(adapter) || "#ef4444";
+  const soulHeart = (adapter, running = false) => `<svg class="soul-heart${running ? " running" : ""}" style="--agent:${color(adapter)}" viewBox="0 0 11 10" width="12" height="11" aria-hidden="true" shape-rendering="crispEdges"><path fill="currentColor" d="M2 0h2v1h1v1h1V1h1V0h2v1h1v1h1v3h-1v1H9v1H8v1H7v1H6v1H5V9H4V8H3V7H2V6H1V5H0V2h1V1h1V0z"/></svg>`;
   const pickerSync = new Map();
   let openPicker = null;
   const pickerTitles = {host: "lblHost", adapter: "lblAdapter", mode: "lblSandbox", gpu: "lblGpuPolicy"};
@@ -675,7 +678,7 @@
     if (kind === "adapter" && value) {
       const adapter = state.overview.adapters.find(a => a.name === value);
       const native = ["codex", "antigravity"].includes(adapter?.driver);
-      return {dot: color(value), badge: native ? (state.lang === "zh" ? "原生" : "Native") : "CLI"};
+      return {icon: soulHeart(value), badge: native ? (state.lang === "zh" ? "原生" : "Native") : "CLI"};
     }
     if (kind === "host" && value) {
       const host = state.overview.hosts.find(h => h.name === value);
@@ -686,6 +689,8 @@
     return {dot: value ? "var(--mineral)" : "var(--ink-muted)"};
   }
 
+  const optionIcon = details => details.icon || `<i class="opt-dot" style="--opt-dot:${details.dot}"></i>`;
+
   function enhanceSelect(selectEl, {kind, upward}) {
     const wrapper = document.createElement("span");
     wrapper.className = "opt-picker";
@@ -695,7 +700,7 @@
     trigger.id = selectEl.id + "-trigger";
     trigger.setAttribute("role", "combobox");
     trigger.setAttribute("aria-expanded", "false");
-    trigger.innerHTML = `<i class="opt-dot"></i><span class="opt-label"></span>${pickerSvg("m4 6 4 4 4-4")}`;
+
     const label = selectEl.closest("label");
     if (label) label.htmlFor = trigger.id;
     selectEl.before(wrapper);
@@ -747,8 +752,8 @@
       const title = t(pickerTitles[kind]);
       const selected = selectEl.options[selectEl.selectedIndex];
       const caption = selected?.label || "—";
-      trigger.querySelector(".opt-label").textContent = caption;
-      trigger.style.setProperty("--opt-dot", optionDetails(kind, selectEl.value).dot);
+      trigger.innerHTML = optionIcon(optionDetails(kind, selectEl.value)) +
+        `<span class="opt-label">${esc(caption)}</span>${pickerSvg("m4 6 4 4 4-4")}`;
       trigger.setAttribute("aria-label", `${title} · ${caption}`);
       trigger.disabled = selectEl.disabled || !selectEl.options.length;
       if (menu.hidden) return;
@@ -756,10 +761,10 @@
       menu.setAttribute("aria-label", title);
       menu.innerHTML = `<div class="opt-heading" aria-hidden="true">${esc(title)}</div>` +
         Array.from(selectEl.options, (option, index) => {
-          const {dot, badge} = optionDetails(kind, option.value);
+          const details = optionDetails(kind, option.value);
           return `<div role="option" class="opt-item" id="${menu.id}-${index}" data-index="${index}" aria-selected="${option.selected}" aria-disabled="${option.disabled}">
-            <i class="opt-dot" style="--opt-dot:${dot}"></i><span class="opt-label">${esc(option.label)}</span>
-            ${badge ? `<small>${esc(badge)}</small>` : ""}${option.selected ? pickerSvg("m3 8 3 3 7-7") : ""}
+            ${optionIcon(details)}<span class="opt-label">${esc(option.label)}</span>
+            ${details.badge ? `<small>${esc(details.badge)}</small>` : ""}${option.selected ? pickerSvg("m3 8 3 3 7-7") : ""}
           </div>`;
         }).join("");
       position();
@@ -834,19 +839,29 @@
   const expandedSubagents = new Set();
 
   function renderSessions() {
-    const groups = new Map();
+    const agents = new Map();
+    const hosts = new Map();
+    const hostLabels = new Map(state.overview.hosts.map(h => [h.name, h.label || h.name]));
     const query = state.sessionSearch.trim().toLowerCase();
     const visible = new Map();
     for (const s of state.overview.sessions) {
-      const host = state.overview.hosts.find(h => h.name === s.host);
+      const hostLabel = hostLabels.get(s.host);
       if ((state.sessionHostFilter && state.sessionHostFilter !== s.host) ||
           (state.sessionAdapterFilter && state.sessionAdapterFilter !== s.adapter) ||
           (state.sessionStatusFilter && state.sessionStatusFilter !== s.status) ||
-          ![s.title, s.metadata?.agent_nickname, s.cwd, s.host, host?.label, s.adapter, s.session_id].join(" ").toLowerCase().includes(query)) continue;
+          ![s.title, s.metadata?.agent_nickname, s.cwd, s.host, hostLabel, s.adapter, s.session_id].join(" ").toLowerCase().includes(query)) continue;
       visible.set(sessionKey(s), s);
     }
     const children = new Map();
-    for (const s of visible.values()) {
+    const timestamp = s => Date.parse(s.updated_at) || 0;
+    const recent = Array.from(visible.values()).sort((a, b) => timestamp(b) - timestamp(a));
+    for (const s of recent) {
+      let section;
+      if (state.groupBy === "agent") {
+        if (!agents.has(s.adapter)) agents.set(s.adapter, {roots: [], orphans: [], count: 0});
+        section = agents.get(s.adapter);
+        section.count++;
+      }
       const parentId = s.metadata?.parent_session_id;
       const parentKey = sessionKey({...s, session_id: parentId});
       if (parentId && visible.has(parentKey)) {
@@ -854,14 +869,16 @@
         children.get(parentKey).push(s);
         continue;
       }
-      if (!groups.has(s.host)) groups.set(s.host, new Map());
-      const dirs = groups.get(s.host);
-      if (!dirs.has(s.cwd)) dirs.set(s.cwd, {roots: [], orphans: []});
-      const project = dirs.get(s.cwd);
-      (parentId || s.metadata?.is_subagent ? project.orphans : project.roots).push(s);
+      if (state.groupBy === "host") {
+        if (!hosts.has(s.host)) hosts.set(s.host, new Map());
+        const dirs = hosts.get(s.host);
+        if (!dirs.has(s.cwd)) dirs.set(s.cwd, {roots: [], orphans: []});
+        section = dirs.get(s.cwd);
+      }
+      (parentId || s.metadata?.is_subagent ? section.orphans : section.roots).push(s);
     }
-    function group(key, label, body, count) {
-      return `<details data-group="${esc(key)}" ${query || !collapsed.has(key) ? "open" : ""}><summary title="${esc(label)}"><span>${esc(label)}</span><small>${count}</small></summary>${body}</details>`;
+    function group(key, label, body, count, icon = "") {
+      return `<details data-group="${esc(key)}" ${query || !collapsed.has(key) ? "open" : ""}><summary title="${esc(label)}">${icon}<span>${esc(label)}</span><small>${count}</small></summary>${body}</details>`;
     }
     function disclosure(key, sessions, orphan = false) {
       if (!sessions?.length) return "";
@@ -876,17 +893,22 @@
     function row(s, child = false) {
       const selected = state.activePeek && sessionKey(state.activePeek) === sessionKey(s);
       return `<button class="session-row" aria-pressed="${!!selected}" data-session="${esc(sessionKey(s))}" style="--agent:${color(s.adapter)}">
-        <i class="agent-dot ${s.status === "running" ? "running" : ""}"></i><strong>${child ? "↳ " : ""}${esc((child && s.metadata?.agent_nickname) || s.title || s.session_id)}</strong>
-        <span class="row-meta"><span>${esc(s.adapter)}</span><time>${esc(formatRelative(s.updated_at))}</time></span></button>` + disclosure(sessionKey(s), children.get(sessionKey(s)));
+        ${soulHeart(s.adapter, s.status === "running")}<strong>${child ? "↳ " : ""}${esc((child && s.metadata?.agent_nickname) || s.title || s.session_id)}</strong>
+        <span class="row-meta"><span>${esc(hostLabels.get(s.host) || s.host)} · ${esc(repoLabel(s.cwd))}</span><time>${esc(formatRelative(s.updated_at))}</time></span></button>` + disclosure(sessionKey(s), children.get(sessionKey(s)));
     }
-    $("sessionList").innerHTML = Array.from(groups, ([host, dirs]) => {
-      const projects = Array.from(dirs, ([cwd, {roots, orphans}]) => {
-        const key = JSON.stringify([host, cwd]);
-        const body = roots.map(s => row(s)).join("") + disclosure(key, orphans, true);
-        return group(key, repoLabel(cwd), body, roots.length + orphans.length);
+    const sectionBody = (section, key) => section.roots.map(s => row(s)).join("") + disclosure(key, section.orphans, true);
+    const sections = state.groupBy === "agent" ? Array.from(agents, ([adapter, section]) => {
+      const key = JSON.stringify(["agent", adapter]);
+      const label = state.overview.adapters.find(a => a.name === adapter)?.label || adapter;
+      return group(key, label, sectionBody(section, key), section.count, soulHeart(adapter));
+    }) : Array.from(hosts, ([host, dirs]) => {
+      const projects = Array.from(dirs, ([cwd, section]) => {
+        const key = JSON.stringify(["folder", host, cwd]);
+        return group(key, repoLabel(cwd), sectionBody(section, key), section.roots.length + section.orphans.length);
       });
-      return group(JSON.stringify([host]), state.overview.hosts.find(h => h.name === host)?.label || host, projects.join(""), dirs.size);
-    }).join("") || `<div class="empty-hint">${esc(t("noSessions"))}</div>`;
+      return group(JSON.stringify(["host", host]), hostLabels.get(host) || host, projects.join(""), dirs.size);
+    });
+    $("sessionList").innerHTML = sections.join("") || `<div class="empty-hint">${esc(t("noSessions"))}</div>`;
   }
 
   // Keep in-flight exchanges attached to their originating conversation during navigation.
@@ -899,7 +921,7 @@
     const date = new Date(timestamp ?? NaN);
     const time = Number.isFinite(date.getTime()) ? `<time datetime="${date.toISOString()}">${esc(date.toLocaleTimeString(state.lang, {hour: "2-digit", minute: "2-digit"}))}</time>` : "";
     const agent = role === "agent";
-    return `<article class="bubble ${role}"${agent ? ` style="--agent:${color(label)}"` : ""}><header>${agent ? '<i class="agent-dot"></i>' : ""}${esc(label)}${time}</header>${renderSafeMarkdown(body)}</article>`;
+    return `<article class="bubble ${role}"${agent ? ` style="--agent:${color(label)}"` : ""}><header>${agent ? soulHeart(label) : ""}${esc(label)}${time}</header>${renderSafeMarkdown(body)}</article>`;
   }
 
   function turnText(turn) {
@@ -917,7 +939,7 @@
     const title = session?.title || session?.session_id || t("newSession");
     $("peekTitle").textContent = title;
     document.querySelector(".cockpit-chat").style.setProperty("--agent", color(adapter));
-    $("peekMeta").innerHTML = [`<span><i class="agent-dot"></i> ${esc(adapter || "—")}</span>`,
+    $("peekMeta").innerHTML = [`<span>${adapter ? soulHeart(adapter) : ""} ${esc(adapter || "—")}</span>`,
       `<span>${esc(host || "—")}</span>`, `<code title="${esc(cwd)}">${esc(cwd || "—")}</code>`,
       statusBadge(session?.status || "idle")].join("");
     $("peekRefreshBtn").hidden = !session;
@@ -931,7 +953,7 @@
     if (empty) {
       const h = state.overview.hosts.find(item => item.name === host);
       const picks = (key, label, options, current) => `<div class="pick-group"><h3>${esc(label)}</h3><div>${options.map(([value, name]) =>
-        `<button type="button" data-pick="${key}" data-value="${esc(value)}" aria-pressed="${value === current}" title="${esc(value)}">${key === "dispatchAdapter" ? `<i class="agent-dot" style="--agent:${color(value)}"></i>` : ""}${esc(name)}</button>`).join("") || "—"}</div></div>`;
+        `<button type="button" data-pick="${key}" data-value="${esc(value)}" aria-pressed="${value === current}" title="${esc(value)}">${key === "dispatchAdapter" ? soulHeart(value) : ""}${esc(name)}</button>`).join("") || "—"}</div></div>`;
       $("welcome").innerHTML = `<div class="signal" aria-hidden="true">${[14,28,42,22,34,16].map(n => `<i style="height:${n}px"></i>`).join("")}</div>
         <h2>${esc(t("welcome"))}</h2>` +
         picks("dispatchHost", t("lblHost"), state.overview.hosts.filter(h => h.enabled).map(h => [h.name,h.label || h.name]),host) +
@@ -1387,6 +1409,16 @@
     });
     $("sessionSearchInput").addEventListener("input", (ev) => {
       state.sessionSearch = ev.target.value;
+      renderSessions();
+    });
+    $("sessionGrouping").addEventListener("click", ev => {
+      const selected = ev.target.closest("[data-group-by]");
+      if (!selected) return;
+      state.groupBy = selected.dataset.groupBy;
+      for (const button of $("sessionGrouping").querySelectorAll("button")) {
+        button.classList.toggle("is-active", button === selected);
+        button.setAttribute("aria-pressed", String(button === selected));
+      }
       renderSessions();
     });
     $("sessionStatusFilter").addEventListener("click", (ev) => {

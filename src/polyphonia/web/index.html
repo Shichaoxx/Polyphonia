@@ -75,7 +75,13 @@
       <button class="new-chat" id="newChatBtn" type="button"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span data-i18n="newChat">新建会话</span></button>
       <button class="node-summary" id="gpuVialStrip" type="button" aria-controls="viewNodes"><span id="nodeSummary"></span><span class="vial-bank"></span></button>
       <div class="tree-tools">
-        <h2 data-i18n="sessionsTitle">会话</h2>
+        <div class="session-heading">
+          <h2 id="sessionsTitle" data-i18n="sessionsTitle">会话</h2>
+          <div class="segmented small" id="sessionGrouping" role="group" aria-labelledby="sessionsTitle">
+            <button type="button" class="seg-btn is-active" data-group-by="agent" aria-pressed="true" data-i18n="groupAgent">按 Agent</button>
+            <button type="button" class="seg-btn" data-group-by="host" aria-pressed="false" data-i18n="groupHost">按主机</button>
+          </div>
+        </div>
         <input class="field-input" id="sessionSearchInput" type="search" aria-label="Search sessions" data-i18n-placeholder="searchSessions">
         <div class="segmented small" id="sessionStatusFilter" role="tablist" aria-label="Session status">
           <button class="seg-btn is-active" type="button" data-sess-status="" data-i18n="fltAll">全部</button>
