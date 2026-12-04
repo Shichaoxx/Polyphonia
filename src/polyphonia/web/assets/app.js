@@ -5,7 +5,7 @@
   // 双语词典（简洁工具化用语，默认中文）/ Bilingual UI dictionary (concise tool copy)
   const I18N = {
     zh: {
-      navDeck: "对话", navNodes: "节点", newChat: "＋ 新建会话", advanced: "高级", filter: "筛选", clearTarget: "清除目标", newSession: "新建外部 Agent 会话", welcome: "选择 Agent，开始对话", you: "你",
+      navDeck: "对话", navNodes: "节点", newChat: "新建会话", advanced: "高级", filter: "筛选", clearTarget: "清除目标", newSession: "新建外部 Agent 会话", welcome: "选择 Agent，开始对话", you: "你",
       navLedger: "记录",
       navConnect: "接入",
       btnRefresh: "刷新",
@@ -31,7 +31,7 @@
       btnUseTarget: "发往此会话",
       composerTitle: "派单",
       tabStandard: "任务",
-      tabReview: "只读复核",
+      tabReview: "复核",
       lblHost: "主机",
       lblAdapter: "适配器",
       lblTargetSession: "会话 ID（可选）",
@@ -118,7 +118,7 @@
       },
     },
     en: {
-      navDeck: "Chat", navNodes: "Nodes", newChat: "＋ New chat", advanced: "Advanced", filter: "Filters", clearTarget: "Clear target", newSession: "New Agent Session", welcome: "Choose an agent to begin", you: "You",
+      navDeck: "Chat", navNodes: "Nodes", newChat: "New chat", advanced: "Advanced", filter: "Filters", clearTarget: "Clear target", newSession: "New Agent Session", welcome: "Choose an agent to begin", you: "You",
       navLedger: "History",
       navConnect: "Connect",
       btnRefresh: "Refresh",
@@ -308,8 +308,10 @@
     const out = [];
     for (const block of blocks) {
       if (block.startsWith("```") && block.endsWith("```") && block.length >= 6) {
-        const inner = block.slice(3, -3).replace(/^[a-zA-Z0-9_-]*\n/, "");
-        out.push(`<div class="code-block"><button type="button" class="subtle-btn" data-copy-code>${esc(t("btnCopy"))}</button><pre class="md-code"><code>${esc(inner.trimEnd())}</code></pre></div>`);
+        const fenced = block.slice(3, -3);
+        const info = /^([\w.+#-]*)[ \t]*\n/.exec(fenced);
+        const inner = info ? fenced.slice(info[0].length) : fenced;
+        out.push(`<div class="code-block"><div class="code-bar"><span>${esc(info?.[1] || "text")}</span><button type="button" class="subtle-btn" data-copy-code>${esc(t("btnCopy"))}</button></div><pre class="md-code"><code>${esc(inner.trimEnd())}</code></pre></div>`);
         continue;
       }
       const lines = block.split("\n");
@@ -451,7 +453,6 @@
     document.querySelectorAll("[data-i18n-placeholder]").forEach((el) => {
       el.placeholder = t(el.dataset.i18nPlaceholder);
     });
-    $("dispatchSubmitBtn").textContent = state.composerMode === "cross_review" ? t("btnCrossReview") : t("btnDispatch");
     renderAll();
   }
 
@@ -464,7 +465,10 @@
     $("viewLedger").hidden = view !== "ledger";
     $("viewConnect").hidden = view !== "connect";
     document.querySelectorAll(".nav-tab").forEach((btn) => {
-      btn.classList.toggle("is-active", btn.dataset.view === view);
+      const active = btn.dataset.view === view;
+      btn.classList.toggle("is-active", active);
+      if (active) btn.setAttribute("aria-current", "page");
+      else btn.removeAttribute("aria-current");
     });
     if (view === "connect") {
       loadConnectData();
@@ -481,11 +485,28 @@
     const enabledVoices = adapters.filter((a) => a.enabled).length;
     const sessions = state.overview.sessions || [];
 
-    $("nodeSummary").textContent = state.lang === "zh" ? `${hosts.length} 主机 · ${freeGpus} 空闲 GPU  ›` : `${hosts.length} hosts · ${freeGpus} free GPUs  ›`;
+    $("gpuVialStrip").title = t("navNodes");
+    const hostCount = `${reachable}/${hosts.length}`;
+    $("nodeSummary").textContent = state.lang === "zh"
+      ? `${hostCount} 主机在线` : `${hostCount} hosts online`;
+    $("gpuVialStrip").dataset.health = !hosts.length ? "unknown" : reachable === hosts.length ? "online" : "degraded";
+    document.querySelector(".vial-bank").innerHTML = hosts.flatMap(host => (host.gpus || []).map(g => {
+      const {percent, level, used, total} = gpuMemory(g);
+      const owners = [...new Set((g.processes || []).map(p => p.user).filter(Boolean))];
+      const title = `${host.name} · GPU ${g.index} (${g.name}) · ${used}/${total} GiB · ${g.utilization_pct}% · ${owners.join(", ") || "—"}`;
+      return `<span class="gpu-vial is-${level}" style="--fill:${percent}%" title="${esc(title)}" aria-label="${esc(title)}" role="img"></span>`;
+    })).join("");
     $("kpiHosts").textContent = `${reachable}/${hosts.length}`;
     $("kpiGpus").textContent = gpus.length ? `${freeGpus}/${gpus.length}` : "CPU";
     $("kpiVoices").textContent = `${enabledVoices}/${adapters.length}`;
     $("kpiSessions").textContent = String(sessions.length);
+  }
+
+  function gpuMemory(g) {
+    const percent = g.memory_total_mb > 0
+      ? Math.min(100, Math.max(0, g.memory_used_mb / g.memory_total_mb * 100)) : 0;
+    const level = g.is_free ? "free" : Math.max(percent, g.utilization_pct) >= 80 ? "full" : "busy";
+    return {percent, level, used: (g.memory_used_mb / 1024).toFixed(1), total: (g.memory_total_mb / 1024).toFixed(1)};
   }
 
   // 渲染主机与 GPU 显存条 / Render hosts & GPU bars
@@ -503,10 +524,9 @@
       let gpuHtml = "";
       if (gpus.length) {
         gpuHtml = `<div class="gpu-stack">${gpus.map((g) => {
-          const pct = g.memory_total_mb ? Math.min(100, Math.round((g.memory_used_mb / g.memory_total_mb) * 100)) : 0;
-          const fillCls = g.is_free ? "is-free" : (pct >= 80 ? "is-full" : "is-busy");
-          const usedG = (g.memory_used_mb / 1024).toFixed(1);
-          const totalG = (g.memory_total_mb / 1024).toFixed(1);
+          const {percent, level, used: usedG, total: totalG} = gpuMemory(g);
+          const pct = Math.round(percent);
+          const fillCls = `is-${level}`;
           const procs = Array.isArray(g.processes) ? g.processes : [];
           const procHtml = procs.length ? `<div class="gpu-procs">${procs.map((p) => {
             const label = p.mine ? t("procMine") : (p.user || "other").split(".")[0];
@@ -712,8 +732,11 @@
   let chat = conversation();
   let peekRequest = 0;
 
-  function message(role, body, label) {
-    return `<article class="bubble ${role}"><header>${esc(label)}</header>${renderSafeMarkdown(body)}</article>`;
+  function message(role, body, label, timestamp) {
+    const date = new Date(timestamp ?? NaN);
+    const time = Number.isFinite(date.getTime()) ? `<time datetime="${date.toISOString()}">${esc(date.toLocaleTimeString(state.lang, {hour: "2-digit", minute: "2-digit"}))}</time>` : "";
+    const agent = role === "agent";
+    return `<article class="bubble ${role}"${agent ? ` style="--agent:${color(label)}"` : ""}><header>${agent ? '<i class="agent-dot"></i>' : ""}${esc(label)}${time}</header>${renderSafeMarkdown(body)}</article>`;
   }
 
   function turnText(turn) {
@@ -754,14 +777,14 @@
     }
     $("peekTurns").innerHTML = chat.turns.map(turn => {
       const user = turn.type === "user_message" || turn.role === "user";
-      return message(user ? "user" : "agent", turnText(turn), user ? t("you") : adapter);
+      return message(user ? "user" : "agent", turnText(turn), user ? t("you") : adapter, turn.timestamp);
     }).join("") + (chat.error || chat.loading || (session && !chat.turns.length) ?
       `<p class="chat-note">${esc(chat.error || (chat.loading ? "…" : t("noTurns")))}</p>` : "");
     $("liveTurns").innerHTML = chat.exchanges.map(x => {
       const waiting = state.lang === "zh" ? `正在等待 ${x.adapter} 回复…` : `Waiting for ${x.adapter}…`;
-      return (x.dryRun ? "" : message("user", x.prompt, t("you"))) +
+      return (x.dryRun ? "" : message("user", x.prompt, t("you"), x.started)) +
         (!x.record ? `<div class="pending">${esc(waiting)}</div>` :
-          x.record.status === "completed" && x.record.output ? message("agent", x.record.output, x.adapter) : `<article class="receipt-box">${receiptHtml(x.record)}</article>`);
+          x.record.status === "completed" && x.record.output ? message("agent", x.record.output, x.adapter, x.record.updated_at || x.record.created_at) : `<article class="receipt-box">${receiptHtml(x.record)}</article>`);
     }).join("");
   }
   function bottom() { $("chatStream").scrollTop = $("chatStream").scrollHeight; }
@@ -772,7 +795,7 @@
     $("reviewPromptGroup").hidden = !isReview;
     $("tabStandard").classList.toggle("is-active", !isReview);
     $("tabReview").classList.toggle("is-active", isReview);
-    $("dispatchSubmitBtn").textContent = isReview ? t("btnCrossReview") : t("btnDispatch");
+    $("dispatchLabel").textContent = isReview ? t("btnCrossReview") : t("btnDispatch");
 
     $("policyMode").disabled = $("gpuPolicy").disabled = isReview;
     $("policyMode").value = isReview ? "read_only" : state.policyMode;
@@ -1244,14 +1267,14 @@
       for (const id of ["dispatchPrompt","reviewQuestion","reviewDiff"]) $(id).value = "";
       $(state.composerMode === "dispatch" ? "dispatchPrompt" : "reviewQuestion").focus();
     });
-    $("nodeSummary").addEventListener("click", () => setView("nodes"));
+    $("gpuVialStrip").addEventListener("click", () => setView("nodes"));
     $("peekRefreshBtn").addEventListener("click", () => {
       const s = state.activePeek;
       if (s) openPeek(s.host, s.adapter, s.session_id);
     });
     $("chatStream").addEventListener("click", ev => {
       const code = ev.target.closest("[data-copy-code]");
-      if (code) copyText(code.parentElement.querySelector("code").textContent);
+      if (code) copyText(code.closest(".code-block").querySelector("code").textContent);
       const pick = ev.target.closest("[data-pick]");
       if (!pick) return;
       $(pick.dataset.pick).value = pick.dataset.value;

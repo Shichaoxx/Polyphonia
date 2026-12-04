@@ -28,7 +28,7 @@
       </div>
 
       <nav class="nav-tabs" aria-label="Main navigation">
-        <button class="nav-tab is-active" type="button" data-view="deck" data-i18n="navDeck">对话</button>
+        <button class="nav-tab is-active" type="button" data-view="deck" aria-current="page" data-i18n="navDeck">对话</button>
         <button class="nav-tab" type="button" data-view="nodes" data-i18n="navNodes">节点</button>
         <button class="nav-tab" type="button" data-view="ledger" data-i18n="navLedger">记录</button>
         <button class="nav-tab" type="button" data-view="connect" data-i18n="navConnect">接入</button>
@@ -74,8 +74,8 @@
 
   <main id="viewDeck">
     <aside class="cockpit-sidebar" id="railPanel" aria-label="Sessions">
-      <button class="new-chat" id="newChatBtn" data-i18n="newChat">＋ 新建会话</button>
-      <button class="node-summary" id="nodeSummary" type="button"></button>
+      <button class="new-chat" id="newChatBtn" type="button"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span data-i18n="newChat">新建会话</span></button>
+      <button class="node-summary" id="gpuVialStrip" type="button" aria-controls="viewNodes"><span id="nodeSummary"></span><span class="vial-bank"></span></button>
       <div class="tree-tools">
         <h2 data-i18n="sessionsTitle">会话</h2>
         <input class="field-input" id="sessionSearchInput" type="search" aria-label="Search sessions" data-i18n-placeholder="searchSessions">
@@ -130,8 +130,7 @@
           <div id="standardPromptGroup">
             <label class="field">
               <span class="field-label" data-i18n="lblPrompt">内容</span>
-              <textarea class="field-textarea" id="dispatchPrompt" rows="2" placeholder="输入要发给目标 Agent 的任务说明…" data-i18n-placeholder="phPrompt">
-              </textarea>
+              <textarea class="field-textarea" id="dispatchPrompt" rows="2" placeholder="输入要发给目标 Agent 的任务说明…" data-i18n-placeholder="phPrompt"></textarea>
             </label>
           </div>
           <div id="reviewPromptGroup" hidden>
@@ -140,19 +139,17 @@
             </div>
             <label class="field">
               <span class="field-label" data-i18n="lblReviewQuestion">复核重点</span>
-              <textarea class="field-textarea" id="reviewQuestion" rows="2" placeholder="例如：检查并发锁、路径边界与缺失的测试。" data-i18n-placeholder="phReviewQuestion">
-              </textarea>
+              <textarea class="field-textarea" id="reviewQuestion" rows="2" placeholder="例如：检查并发锁、路径边界与缺失的测试。" data-i18n-placeholder="phReviewQuestion"></textarea>
             </label>
             <label class="field">
               <span class="field-label" data-i18n="lblReviewDiff">Diff 或代码片段（可选）</span>
-              <textarea class="field-textarea mono" id="reviewDiff" rows="2" placeholder="粘贴 git diff 或相关代码…" data-i18n-placeholder="phReviewDiff">
-              </textarea>
+              <textarea class="field-textarea mono" id="reviewDiff" rows="2" placeholder="粘贴 git diff 或相关代码…" data-i18n-placeholder="phReviewDiff"></textarea>
             </label>
           </div>
           <div class="composer-tools">
             <div class="segmented" role="tablist" aria-label="Dispatch mode">
               <button class="seg-btn is-active" id="tabStandard" type="button" data-composer-mode="dispatch" data-i18n="tabStandard">任务</button>
-              <button class="seg-btn" id="tabReview" type="button" data-composer-mode="cross_review" data-i18n="tabReview">只读复核</button>
+              <button class="seg-btn" id="tabReview" type="button" data-composer-mode="cross_review" data-i18n="tabReview">复核</button>
             </div>
             <label class="policy-pill">
               <span data-i18n="lblSandbox">权限</span>
@@ -197,7 +194,7 @@
             </details>
             <div class="composer-actions">
               <button class="ghost-btn" id="dispatchDryRunBtn" type="button" data-i18n="btnDryRun">预检</button>
-              <button class="primary-btn" id="dispatchSubmitBtn" type="submit" data-i18n="btnDispatch">发送</button>
+              <button class="primary-btn" id="dispatchSubmitBtn" type="submit"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 13V3m-5 5 5-5 5 5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="dispatchLabel">发送</span></button>
             </div>
           </div>
         </form>

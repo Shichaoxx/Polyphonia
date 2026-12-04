@@ -5,48 +5,40 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Polyphonia</title>
-  <style>/* Polyphonia 人文控制台样式 / Polyphonia humanist control deck stylesheet */
-/* 参考 warm paper + warm charcoal + 矿物色语义体系 / Warm paper, warm charcoal, mineral accents */
-
+  <style>/* Polyphonia optical cockpit */
 :root {
   color-scheme: light;
-  accent-color: #C96442;
+  accent-color: var(--accent);
   --font-serif: "Iowan Old Style", "Palatino Linotype", Georgia, "Songti SC", "STSong", "Noto Serif SC", serif;
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", sans-serif;
   --font-mono: "SF Mono", "JetBrains Mono", ui-monospace, Menlo, Monaco, Consolas, monospace;
 
-  --bg: #FAF9F5;
-  --bg-elevated: #FFFFFF;
-  --bg-subtle: #F2EFE7;
-  --bg-inset: #EFECE3;
-  --bg-glass: rgba(250, 249, 245, 0.84);
-
-  --ink: #181715;
-  --ink-secondary: #545149;
-  --ink-muted: #827D73;
-
-  --border: #E5E0D5;
-  --border-strong: #D0C9B8;
-
-  --accent: #C96442;
-  --accent-hover: #B45434;
-  --accent-soft: rgba(201, 100, 66, 0.11);
-
-  --sage: #4D6339;
-  --sage-soft: rgba(77, 99, 57, 0.12);
-
-  --mineral: #3B5D7B;
-  --mineral-soft: rgba(59, 93, 123, 0.11);
-
-  --ochre: #A86D20;
-  --ochre-soft: rgba(168, 109, 32, 0.13);
-
-  --crimson: #A63D2F;
-  --crimson-soft: rgba(166, 61, 47, 0.11);
-
-  --shadow-sm: 0 1px 2px rgba(24, 23, 21, 0.04);
-  --shadow-md: 0 8px 28px rgba(24, 23, 21, 0.08);
-
+  --bg: var(--canvas);
+  --canvas: #f6f7fb;
+  --bg-elevated: rgba(255, 255, 255, 0.78);
+  --bg-subtle: rgba(52, 68, 100, 0.052);
+  --bg-inset: #eef0f6;
+  --bg-glass: rgba(255, 255, 255, 0.78);
+  --ink: #111827;
+  --ink-secondary: #4b5563;
+  --ink-muted: #616c80;
+  --border: rgba(15, 23, 42, 0.08);
+  --border-strong: rgba(15, 23, 42, 0.18);
+  --accent: #4e50a9;
+  --accent-hover: #383f8c;
+  --accent-soft: rgba(99, 102, 241, 0.10);
+  --sage: #127353;
+  --mineral: #375c9a;
+  --ochre: #926010;
+  --crimson: #ad3852;
+  --sage-soft: color-mix(in srgb, var(--sage) 13%, transparent);
+  --mineral-soft: color-mix(in srgb, var(--mineral) 13%, transparent);
+  --ochre-soft: color-mix(in srgb, var(--ochre) 13%, transparent);
+  --crimson-soft: color-mix(in srgb, var(--crimson) 13%, transparent);
+  --specular: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  --shadow-sm: 0 2px 6px rgba(33, 42, 72, 0.06);
+  --shadow-md: 0 8px 24px -8px rgba(33, 42, 72, 0.18);
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 16px;
@@ -54,43 +46,31 @@
 
 html[data-theme="dark"] {
   color-scheme: dark;
-  accent-color: #DF7F5E;
-  --bg: #141413;
-  --bg-elevated: #1D1C1A;
-  --bg-subtle: #242320;
-  --bg-inset: #181715;
-  --bg-glass: rgba(20, 20, 19, 0.86);
-
-  --ink: #F1EEE7;
-  --ink-secondary: #BAB5AA;
-  --ink-muted: #8B867B;
-
-  --border: #2F2E2A;
-  --border-strong: #42403A;
-
-  --accent: #DF7F5E;
-  --accent-hover: #EB9172;
-  --accent-soft: rgba(223, 127, 94, 0.16);
-
-  --sage: #8BB06B;
-  --sage-soft: rgba(139, 176, 107, 0.16);
-
-  --mineral: #7EA6CA;
-  --mineral-soft: rgba(126, 166, 202, 0.16);
-
-  --ochre: #DDA456;
-  --ochre-soft: rgba(221, 164, 86, 0.16);
-
-  --crimson: #E07062;
-  --crimson-soft: rgba(224, 112, 98, 0.16);
-
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.22);
-  --shadow-md: 0 14px 36px rgba(0, 0, 0, 0.42);
+  --bg: var(--canvas);
+  --canvas: #090a0f;
+  --bg-elevated: rgba(255, 255, 255, 0.052);
+  --bg-subtle: rgba(255, 255, 255, 0.028);
+  --bg-inset: #111219;
+  --bg-glass: rgba(23, 24, 34, 0.86);
+  --ink: #eef0f8;
+  --ink-secondary: #b9bfd0;
+  --ink-muted: #949caf;
+  --border: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.16);
+  --accent: #b2b5ff;
+  --accent-hover: #cdd0ff;
+  --accent-soft: rgba(142, 145, 255, 0.13);
+  --sage: #6fd5ae;
+  --mineral: #92bcff;
+  --ochre: #e4b26b;
+  --crimson: #f08ba2;
+  --specular: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.2);
+  --shadow-md: 0 10px 28px -8px rgba(0, 0, 0, 0.45);
 }
 
 @media (prefers-reduced-transparency: reduce) {
-  :root { --bg-glass: #FAF9F5; }
-  html[data-theme="dark"] { --bg-glass: #141413; }
+  html[data-theme] { --bg-glass: var(--bg-inset); --bg-elevated: var(--bg-inset); }
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -1311,16 +1291,8 @@ button { cursor: pointer; }
 }
 
 html.is-mcp-app:not([data-theme-override]) {
-  --bg: var(--color-background-primary, Canvas);
-  --bg-glass: var(--bg);
-  --bg-elevated: var(--color-background-secondary, var(--bg));
-  --bg-subtle: var(--color-background-tertiary, var(--bg-elevated));
-  --bg-inset: var(--bg-subtle);
+  --bg: var(--color-background-primary, var(--canvas));
   --ink: var(--color-text-primary, CanvasText);
-  --ink-secondary: var(--color-text-secondary, var(--ink));
-  --ink-muted: var(--color-text-tertiary, var(--ink-secondary));
-  --border: var(--color-border-secondary, GrayText);
-  --border-strong: var(--color-border-primary, var(--border));
   font-family: var(--font-sans, system-ui);
 }
 
@@ -1337,32 +1309,13 @@ html.is-mcp-app:not([data-theme-override]) {
 }
 
 /* Chat cockpit */
-:root {
-  --bg: #fafbf9;
-  --bg-elevated: #fff;
-  --bg-subtle: #eff2ee;
-  --bg-inset: #f5f7f4;
-  --ink: #202923;
-  --ink-secondary: #48574e;
-  --ink-muted: #647069;
-  --border: #dce2dc;
-  --border-strong: #bcc9bf;
-  --accent: #22634c;
-  --accent-hover: #194d3b;
-  --accent-soft: #e3eee6;
-}
-html[data-theme="dark"] {
-  --accent: #92cead;
-  --accent-hover: #b0dbbf;
-  --accent-soft: #243b2e;
-}
 .topbar-inner { height:47px; max-width:none; flex-wrap:nowrap; padding:0 16px; gap:12px; }
 .topbar .brand, .topbar .nav-tabs, .topbar .topbar-actions { order:0; }
-.topbar .nav-tabs { width:auto; background:none; border:0; }
+.topbar .nav-tabs { width:auto; border-radius:999px; background:var(--bg-subtle); box-shadow:var(--specular); }
 .brand-title { font-family:var(--font-sans); letter-spacing:-.045em; }
 .brand-mark { background:var(--ink); border:0; width:29px; height:29px; }
 .brand-mark path { stroke:var(--bg); }
-.topbar .nav-tab.is-active { color:var(--accent); background:var(--accent-soft); box-shadow:none; }
+.topbar .nav-tab.is-active { color:var(--ink); background:var(--bg-elevated); box-shadow:var(--specular), var(--shadow-sm); }
 .action-menu, .mobile-rail-btn { display:none; }
 .topbar-actions .loopback-pill, .topbar-actions #autoRefreshBtn { display:inline-flex; }
 #viewDeck {
@@ -1376,8 +1329,14 @@ body:has(#viewDeck:not([hidden])) #viewDeck { flex:1; }
   min-height:0; overflow:auto; padding:20px 14px; border-right:1px solid var(--border);
   background:var(--bg-inset);
 }
-.new-chat, .composer-actions .primary-btn {
-  border:0; background:var(--accent); color:var(--bg-elevated); font-weight:650;
+.new-chat {
+  display:flex; align-items:center; justify-content:center; gap:8px;
+  background:var(--bg-elevated); border:1px solid var(--border); box-shadow:var(--specular), var(--shadow-sm);
+  font-weight:600;
+}
+.new-chat:hover {
+  border-color:color-mix(in srgb, var(--sage) 36%, var(--border));
+  box-shadow:var(--specular), 0 2px 14px var(--accent-soft);
 }
 .new-chat { width:100%; border-radius:9px; padding:9px; }
 .node-summary { display:block; margin:8px auto 18px; color:var(--ink-secondary); font:12px var(--font-mono); border:0; background:transparent; }
@@ -1409,14 +1368,14 @@ summary { cursor:pointer; }
 @keyframes agent-pulse { 0% { box-shadow:0 0 0 0 var(--agent); } 100% { box-shadow:0 0 0 5px transparent; } }
 .row-meta { grid-column:2; display:flex; align-items:center; gap:8px; color:var(--ink-muted); font:10px var(--font-mono); }
 .row-meta span { border-radius:5px; padding:2px 5px; background:var(--bg-subtle); }
-.cockpit-chat { min-height:0; min-width:0; display:grid; grid-template-rows:auto minmax(0,1fr) auto; background:var(--bg-elevated); }
+.cockpit-chat { min-height:0; min-width:0; display:grid; grid-template-rows:auto minmax(0,1fr) auto; }
 .chat-header { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px; padding:14px clamp(14px,3vw,44px); border-bottom:1px solid var(--border); }
 .chat-header > div { min-width:0; max-width:100%; }
 .chat-header h1 { font:650 17px/1.3 var(--font-sans); letter-spacing:-.025em; margin:0 0 6px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 #peekMeta, .chat-actions { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
 #peekMeta > span, #peekMeta code { font:11px var(--font-mono); color:var(--ink-secondary); border-radius:5px; padding:2px 6px; background:var(--bg-subtle); max-width:100%; }
-#chatStream { min-height:0; overflow:auto; overflow-wrap:anywhere; padding:22px clamp(12px,4vw,60px); }
-#chatStream > div { max-width:880px; margin-inline:auto; }
+#chatStream { min-height:0; overflow:auto; overflow-wrap:anywhere; padding:22px clamp(10px,3vw,44px); }
+#chatStream > div { max-width:780px; margin-inline:auto; }
 #welcome { width:min(100%,560px); margin-block:clamp(0px,5vh,64px) 0; }
 .signal { display:flex; align-items:center; gap:4px; height:56px; color:var(--accent); }
 .signal i { width:5px; border-radius:4px; background:currentColor; }
@@ -1436,12 +1395,12 @@ summary { cursor:pointer; }
 .code-block { background:var(--bg-subtle); border-radius:8px; padding:5px; text-align:right; }
 .code-block pre { text-align:left; }
 .composer-dock { padding:8px clamp(10px,3vw,44px) 15px; max-height:55dvh; overflow:auto; }
-#dispatchForm { max-width:960px; margin:auto; padding:10px; gap:8px; border:1px solid var(--border-strong); border-radius:14px; background:var(--bg-elevated); box-shadow:var(--shadow-sm); }
-#dispatchForm:focus-within { border-color:var(--accent); box-shadow:0 0 0 2px var(--accent-soft); }
+#dispatchForm { max-width:780px; margin:0 auto; padding:12px; gap:8px; border:1px solid var(--border-strong); border-radius:18px; background:var(--bg-glass); box-shadow:var(--specular), var(--shadow-md); backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px); }
+#dispatchForm:focus-within { border-color:color-mix(in srgb, var(--accent) 50%, transparent); box-shadow:var(--specular), 0 0 0 3px var(--accent-soft), var(--shadow-md); }
 .routing { display:grid; grid-template-columns:1fr .9fr 1.4fr; gap:5px; }
 .routing .field { min-width:0; }
 .routing .field-label, #standardPromptGroup .field-label { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
-.routing :is(input,select) { min-width:0; padding:4px 6px; font-size:12px; background:var(--bg-inset); border:1px solid var(--border); }
+.routing :is(input,select) { width:100%; min-width:0; height:28px; padding:0 10px; font-size:12px; line-height:26px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; background:var(--bg-subtle); border:1px solid transparent; border-radius:999px; }
 #dispatchForm textarea { min-height:44px; resize:none; }
 #dispatchPrompt { background:transparent; border:0; }
 .composer-tools { display:flex; align-items:center; flex-wrap:wrap; gap:5px; }
@@ -1484,6 +1443,89 @@ summary { cursor:pointer; }
 
 @media (min-width:760px) { .rail-backdrop { display:none; } }
 .composer-dock .composer-actions { display:flex; gap:5px; }
+
+body {
+  background-image:radial-gradient(ellipse 65% 40% at 50% -10%, rgba(99, 102, 241, 0.09), transparent 70%);
+  background-attachment:fixed;
+}
+.topbar, .rail-section, .card, .kpi-bar, .modal-card {
+  box-shadow:var(--specular), var(--shadow-sm);
+}
+.rail-section, .card, .kpi-bar, .modal-card {
+  backdrop-filter:blur(14px);
+  -webkit-backdrop-filter:blur(14px);
+}
+.modal-card { background:var(--bg-glass); }
+.modal { border-radius:var(--radius-lg); }
+.topbar .nav-tab, .composer-tools :is(.segmented, .seg-btn, .policy-pill, summary, .ghost-btn) {
+  border-radius:999px;
+}
+.primary-btn { color:var(--bg); }
+#dispatchSubmitBtn { border-radius:999px; padding:6px 12px; font-weight:650; }
+.routing :is(input, select):hover, .advanced summary:hover { background:var(--bg-elevated); }
+.policy-pill select { background:transparent; }
+select option { background:var(--bg-inset); color:var(--ink); }
+.advanced summary { padding:4px 8px; }
+.node-summary {
+  display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:center;
+  border:1px solid var(--border); border-radius:14px; padding:4px 9px;
+  background:var(--bg-subtle); font:500 11px/1.4 var(--font-sans);
+  font-variant-numeric:tabular-nums;
+}
+.node-summary::before { content:""; width:6px; height:6px; border-radius:50%; background:var(--ink-muted); }
+.node-summary[data-health="online"]::before { background:var(--sage); }
+.node-summary[data-health="degraded"]::before { background:var(--ochre); }
+.node-summary:hover { border-color:var(--border-strong); }
+.vial-bank { display:flex; gap:3px; justify-content:center; flex-wrap:wrap; }
+.vial-bank:empty { display:none; }
+.gpu-vial {
+  width:9px; height:18px; border-radius:4px; position:relative; overflow:hidden;
+  border:1px solid color-mix(in srgb, var(--fluid) 48%, var(--border));
+  background:color-mix(in srgb, var(--fluid) 10%, var(--bg-subtle)); box-shadow:var(--specular);
+}
+.gpu-vial.is-free { --fluid:#10b981; }
+.gpu-vial.is-busy { --fluid:#f59e0b; }
+.gpu-vial.is-full { --fluid:#f43f5e; }
+.gpu-vial::after {
+  content:""; position:absolute; inset:auto 0 0; height:var(--fill);
+  background:var(--fluid); box-shadow:inset 0 1px 0 #ffffff70;
+}
+.session-row[aria-pressed=true], .bubble.agent { position:relative; }
+.session-row[aria-pressed=true]::before, .bubble.agent::before {
+  content:""; position:absolute; left:0; inset-block:7px; width:2px; border-radius:3px;
+  background:var(--agent); box-shadow:0 0 7px color-mix(in srgb, var(--agent) 45%, transparent);
+}
+.bubble.agent { width:100%; border:0; margin-block:20px; }
+.bubble.user { max-width:82%; background:var(--bg-elevated); border:1px solid var(--border); border-radius:16px; box-shadow:var(--specular); }
+.bubble header { display:flex; align-items:center; gap:8px; }
+.bubble time { color:var(--ink-muted); font-weight:400; }
+.turn-md { font-size:14px; line-height:1.65; }
+.code-block { margin-block:8px; background:var(--bg-inset); border:1px solid var(--border); border-radius:11px; box-shadow:var(--shadow-sm); padding:0; overflow:hidden; }
+.code-block .code-bar { font:11px var(--font-mono); padding:5px 10px; }
+.code-bar button { padding:2px 8px; }
+.code-block pre.md-code { margin:0; border:0; border-radius:0; background:transparent; }
+@media (max-width:759px) {
+  .action-menu + .topbar-actions { background:var(--bg-glass); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); box-shadow:var(--specular), var(--shadow-md); }
+  #chatStream, .composer-dock { padding-inline:8px; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  button, .nav-tab, .session-row, #dispatchForm, #sessionList summary::before {
+    transition:background-color .22s var(--ease-spring), border-color .22s var(--ease-spring), box-shadow .22s var(--ease-spring), transform .22s var(--ease-spring);
+  }
+  button:active:not(:disabled) { transform:translateY(1px); }
+  .modal[open], .subagents[open] > :not(summary) { animation:glass-appear .24s var(--ease-spring); }
+  @keyframes glass-appear { from { opacity:0; transform:translateY(4px); } }
+}
+.signal {
+  width:fit-content; padding:0 13px; gap:3px; border-radius:16px;
+  border:1px solid var(--border); background:linear-gradient(135deg, var(--bg-elevated), var(--accent-soft));
+  box-shadow:var(--specular), var(--shadow-sm);
+}
+.signal i {
+  width:4px; background:linear-gradient(to bottom, var(--mineral), var(--accent));
+  box-shadow:0 1px 5px var(--accent-soft);
+}
+.routing :is(input,select):focus-visible { border-color:var(--accent); }
 </style>
 </head>
 <body>
@@ -1507,7 +1549,7 @@ summary { cursor:pointer; }
       </div>
 
       <nav class="nav-tabs" aria-label="Main navigation">
-        <button class="nav-tab is-active" type="button" data-view="deck" data-i18n="navDeck">对话</button>
+        <button class="nav-tab is-active" type="button" data-view="deck" aria-current="page" data-i18n="navDeck">对话</button>
         <button class="nav-tab" type="button" data-view="nodes" data-i18n="navNodes">节点</button>
         <button class="nav-tab" type="button" data-view="ledger" data-i18n="navLedger">记录</button>
         <button class="nav-tab" type="button" data-view="connect" data-i18n="navConnect">接入</button>
@@ -1553,8 +1595,8 @@ summary { cursor:pointer; }
 
   <main id="viewDeck">
     <aside class="cockpit-sidebar" id="railPanel" aria-label="Sessions">
-      <button class="new-chat" id="newChatBtn" data-i18n="newChat">＋ 新建会话</button>
-      <button class="node-summary" id="nodeSummary" type="button"></button>
+      <button class="new-chat" id="newChatBtn" type="button"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span data-i18n="newChat">新建会话</span></button>
+      <button class="node-summary" id="gpuVialStrip" type="button" aria-controls="viewNodes"><span id="nodeSummary"></span><span class="vial-bank"></span></button>
       <div class="tree-tools">
         <h2 data-i18n="sessionsTitle">会话</h2>
         <input class="field-input" id="sessionSearchInput" type="search" aria-label="Search sessions" data-i18n-placeholder="searchSessions">
@@ -1609,8 +1651,7 @@ summary { cursor:pointer; }
           <div id="standardPromptGroup">
             <label class="field">
               <span class="field-label" data-i18n="lblPrompt">内容</span>
-              <textarea class="field-textarea" id="dispatchPrompt" rows="2" placeholder="输入要发给目标 Agent 的任务说明…" data-i18n-placeholder="phPrompt">
-              </textarea>
+              <textarea class="field-textarea" id="dispatchPrompt" rows="2" placeholder="输入要发给目标 Agent 的任务说明…" data-i18n-placeholder="phPrompt"></textarea>
             </label>
           </div>
           <div id="reviewPromptGroup" hidden>
@@ -1619,19 +1660,17 @@ summary { cursor:pointer; }
             </div>
             <label class="field">
               <span class="field-label" data-i18n="lblReviewQuestion">复核重点</span>
-              <textarea class="field-textarea" id="reviewQuestion" rows="2" placeholder="例如：检查并发锁、路径边界与缺失的测试。" data-i18n-placeholder="phReviewQuestion">
-              </textarea>
+              <textarea class="field-textarea" id="reviewQuestion" rows="2" placeholder="例如：检查并发锁、路径边界与缺失的测试。" data-i18n-placeholder="phReviewQuestion"></textarea>
             </label>
             <label class="field">
               <span class="field-label" data-i18n="lblReviewDiff">Diff 或代码片段（可选）</span>
-              <textarea class="field-textarea mono" id="reviewDiff" rows="2" placeholder="粘贴 git diff 或相关代码…" data-i18n-placeholder="phReviewDiff">
-              </textarea>
+              <textarea class="field-textarea mono" id="reviewDiff" rows="2" placeholder="粘贴 git diff 或相关代码…" data-i18n-placeholder="phReviewDiff"></textarea>
             </label>
           </div>
           <div class="composer-tools">
             <div class="segmented" role="tablist" aria-label="Dispatch mode">
               <button class="seg-btn is-active" id="tabStandard" type="button" data-composer-mode="dispatch" data-i18n="tabStandard">任务</button>
-              <button class="seg-btn" id="tabReview" type="button" data-composer-mode="cross_review" data-i18n="tabReview">只读复核</button>
+              <button class="seg-btn" id="tabReview" type="button" data-composer-mode="cross_review" data-i18n="tabReview">复核</button>
             </div>
             <label class="policy-pill">
               <span data-i18n="lblSandbox">权限</span>
@@ -1676,7 +1715,7 @@ summary { cursor:pointer; }
             </details>
             <div class="composer-actions">
               <button class="ghost-btn" id="dispatchDryRunBtn" type="button" data-i18n="btnDryRun">预检</button>
-              <button class="primary-btn" id="dispatchSubmitBtn" type="submit" data-i18n="btnDispatch">发送</button>
+              <button class="primary-btn" id="dispatchSubmitBtn" type="submit"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 13V3m-5 5 5-5 5 5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="dispatchLabel">发送</span></button>
             </div>
           </div>
         </form>
@@ -2030,7 +2069,7 @@ container holding the app. Specify either width or maxWidth, and either height o
   // 双语词典（简洁工具化用语，默认中文）/ Bilingual UI dictionary (concise tool copy)
   const I18N = {
     zh: {
-      navDeck: "对话", navNodes: "节点", newChat: "＋ 新建会话", advanced: "高级", filter: "筛选", clearTarget: "清除目标", newSession: "新建外部 Agent 会话", welcome: "选择 Agent，开始对话", you: "你",
+      navDeck: "对话", navNodes: "节点", newChat: "新建会话", advanced: "高级", filter: "筛选", clearTarget: "清除目标", newSession: "新建外部 Agent 会话", welcome: "选择 Agent，开始对话", you: "你",
       navLedger: "记录",
       navConnect: "接入",
       btnRefresh: "刷新",
@@ -2056,7 +2095,7 @@ container holding the app. Specify either width or maxWidth, and either height o
       btnUseTarget: "发往此会话",
       composerTitle: "派单",
       tabStandard: "任务",
-      tabReview: "只读复核",
+      tabReview: "复核",
       lblHost: "主机",
       lblAdapter: "适配器",
       lblTargetSession: "会话 ID（可选）",
@@ -2143,7 +2182,7 @@ container holding the app. Specify either width or maxWidth, and either height o
       },
     },
     en: {
-      navDeck: "Chat", navNodes: "Nodes", newChat: "＋ New chat", advanced: "Advanced", filter: "Filters", clearTarget: "Clear target", newSession: "New Agent Session", welcome: "Choose an agent to begin", you: "You",
+      navDeck: "Chat", navNodes: "Nodes", newChat: "New chat", advanced: "Advanced", filter: "Filters", clearTarget: "Clear target", newSession: "New Agent Session", welcome: "Choose an agent to begin", you: "You",
       navLedger: "History",
       navConnect: "Connect",
       btnRefresh: "Refresh",
@@ -2333,8 +2372,10 @@ container holding the app. Specify either width or maxWidth, and either height o
     const out = [];
     for (const block of blocks) {
       if (block.startsWith("```") && block.endsWith("```") && block.length >= 6) {
-        const inner = block.slice(3, -3).replace(/^[a-zA-Z0-9_-]*\n/, "");
-        out.push(`<div class="code-block"><button type="button" class="subtle-btn" data-copy-code>${esc(t("btnCopy"))}</button><pre class="md-code"><code>${esc(inner.trimEnd())}</code></pre></div>`);
+        const fenced = block.slice(3, -3);
+        const info = /^([\w.+#-]*)[ \t]*\n/.exec(fenced);
+        const inner = info ? fenced.slice(info[0].length) : fenced;
+        out.push(`<div class="code-block"><div class="code-bar"><span>${esc(info?.[1] || "text")}</span><button type="button" class="subtle-btn" data-copy-code>${esc(t("btnCopy"))}</button></div><pre class="md-code"><code>${esc(inner.trimEnd())}</code></pre></div>`);
         continue;
       }
       const lines = block.split("\n");
@@ -2476,7 +2517,6 @@ container holding the app. Specify either width or maxWidth, and either height o
     document.querySelectorAll("[data-i18n-placeholder]").forEach((el) => {
       el.placeholder = t(el.dataset.i18nPlaceholder);
     });
-    $("dispatchSubmitBtn").textContent = state.composerMode === "cross_review" ? t("btnCrossReview") : t("btnDispatch");
     renderAll();
   }
 
@@ -2489,7 +2529,10 @@ container holding the app. Specify either width or maxWidth, and either height o
     $("viewLedger").hidden = view !== "ledger";
     $("viewConnect").hidden = view !== "connect";
     document.querySelectorAll(".nav-tab").forEach((btn) => {
-      btn.classList.toggle("is-active", btn.dataset.view === view);
+      const active = btn.dataset.view === view;
+      btn.classList.toggle("is-active", active);
+      if (active) btn.setAttribute("aria-current", "page");
+      else btn.removeAttribute("aria-current");
     });
     if (view === "connect") {
       loadConnectData();
@@ -2506,11 +2549,28 @@ container holding the app. Specify either width or maxWidth, and either height o
     const enabledVoices = adapters.filter((a) => a.enabled).length;
     const sessions = state.overview.sessions || [];
 
-    $("nodeSummary").textContent = state.lang === "zh" ? `${hosts.length} 主机 · ${freeGpus} 空闲 GPU  ›` : `${hosts.length} hosts · ${freeGpus} free GPUs  ›`;
+    $("gpuVialStrip").title = t("navNodes");
+    const hostCount = `${reachable}/${hosts.length}`;
+    $("nodeSummary").textContent = state.lang === "zh"
+      ? `${hostCount} 主机在线` : `${hostCount} hosts online`;
+    $("gpuVialStrip").dataset.health = !hosts.length ? "unknown" : reachable === hosts.length ? "online" : "degraded";
+    document.querySelector(".vial-bank").innerHTML = hosts.flatMap(host => (host.gpus || []).map(g => {
+      const {percent, level, used, total} = gpuMemory(g);
+      const owners = [...new Set((g.processes || []).map(p => p.user).filter(Boolean))];
+      const title = `${host.name} · GPU ${g.index} (${g.name}) · ${used}/${total} GiB · ${g.utilization_pct}% · ${owners.join(", ") || "—"}`;
+      return `<span class="gpu-vial is-${level}" style="--fill:${percent}%" title="${esc(title)}" aria-label="${esc(title)}" role="img"></span>`;
+    })).join("");
     $("kpiHosts").textContent = `${reachable}/${hosts.length}`;
     $("kpiGpus").textContent = gpus.length ? `${freeGpus}/${gpus.length}` : "CPU";
     $("kpiVoices").textContent = `${enabledVoices}/${adapters.length}`;
     $("kpiSessions").textContent = String(sessions.length);
+  }
+
+  function gpuMemory(g) {
+    const percent = g.memory_total_mb > 0
+      ? Math.min(100, Math.max(0, g.memory_used_mb / g.memory_total_mb * 100)) : 0;
+    const level = g.is_free ? "free" : Math.max(percent, g.utilization_pct) >= 80 ? "full" : "busy";
+    return {percent, level, used: (g.memory_used_mb / 1024).toFixed(1), total: (g.memory_total_mb / 1024).toFixed(1)};
   }
 
   // 渲染主机与 GPU 显存条 / Render hosts & GPU bars
@@ -2528,10 +2588,9 @@ container holding the app. Specify either width or maxWidth, and either height o
       let gpuHtml = "";
       if (gpus.length) {
         gpuHtml = `<div class="gpu-stack">${gpus.map((g) => {
-          const pct = g.memory_total_mb ? Math.min(100, Math.round((g.memory_used_mb / g.memory_total_mb) * 100)) : 0;
-          const fillCls = g.is_free ? "is-free" : (pct >= 80 ? "is-full" : "is-busy");
-          const usedG = (g.memory_used_mb / 1024).toFixed(1);
-          const totalG = (g.memory_total_mb / 1024).toFixed(1);
+          const {percent, level, used: usedG, total: totalG} = gpuMemory(g);
+          const pct = Math.round(percent);
+          const fillCls = `is-${level}`;
           const procs = Array.isArray(g.processes) ? g.processes : [];
           const procHtml = procs.length ? `<div class="gpu-procs">${procs.map((p) => {
             const label = p.mine ? t("procMine") : (p.user || "other").split(".")[0];
@@ -2737,8 +2796,11 @@ container holding the app. Specify either width or maxWidth, and either height o
   let chat = conversation();
   let peekRequest = 0;
 
-  function message(role, body, label) {
-    return `<article class="bubble ${role}"><header>${esc(label)}</header>${renderSafeMarkdown(body)}</article>`;
+  function message(role, body, label, timestamp) {
+    const date = new Date(timestamp ?? NaN);
+    const time = Number.isFinite(date.getTime()) ? `<time datetime="${date.toISOString()}">${esc(date.toLocaleTimeString(state.lang, {hour: "2-digit", minute: "2-digit"}))}</time>` : "";
+    const agent = role === "agent";
+    return `<article class="bubble ${role}"${agent ? ` style="--agent:${color(label)}"` : ""}><header>${agent ? '<i class="agent-dot"></i>' : ""}${esc(label)}${time}</header>${renderSafeMarkdown(body)}</article>`;
   }
 
   function turnText(turn) {
@@ -2779,14 +2841,14 @@ container holding the app. Specify either width or maxWidth, and either height o
     }
     $("peekTurns").innerHTML = chat.turns.map(turn => {
       const user = turn.type === "user_message" || turn.role === "user";
-      return message(user ? "user" : "agent", turnText(turn), user ? t("you") : adapter);
+      return message(user ? "user" : "agent", turnText(turn), user ? t("you") : adapter, turn.timestamp);
     }).join("") + (chat.error || chat.loading || (session && !chat.turns.length) ?
       `<p class="chat-note">${esc(chat.error || (chat.loading ? "…" : t("noTurns")))}</p>` : "");
     $("liveTurns").innerHTML = chat.exchanges.map(x => {
       const waiting = state.lang === "zh" ? `正在等待 ${x.adapter} 回复…` : `Waiting for ${x.adapter}…`;
-      return (x.dryRun ? "" : message("user", x.prompt, t("you"))) +
+      return (x.dryRun ? "" : message("user", x.prompt, t("you"), x.started)) +
         (!x.record ? `<div class="pending">${esc(waiting)}</div>` :
-          x.record.status === "completed" && x.record.output ? message("agent", x.record.output, x.adapter) : `<article class="receipt-box">${receiptHtml(x.record)}</article>`);
+          x.record.status === "completed" && x.record.output ? message("agent", x.record.output, x.adapter, x.record.updated_at || x.record.created_at) : `<article class="receipt-box">${receiptHtml(x.record)}</article>`);
     }).join("");
   }
   function bottom() { $("chatStream").scrollTop = $("chatStream").scrollHeight; }
@@ -2797,7 +2859,7 @@ container holding the app. Specify either width or maxWidth, and either height o
     $("reviewPromptGroup").hidden = !isReview;
     $("tabStandard").classList.toggle("is-active", !isReview);
     $("tabReview").classList.toggle("is-active", isReview);
-    $("dispatchSubmitBtn").textContent = isReview ? t("btnCrossReview") : t("btnDispatch");
+    $("dispatchLabel").textContent = isReview ? t("btnCrossReview") : t("btnDispatch");
 
     $("policyMode").disabled = $("gpuPolicy").disabled = isReview;
     $("policyMode").value = isReview ? "read_only" : state.policyMode;
@@ -3269,14 +3331,14 @@ container holding the app. Specify either width or maxWidth, and either height o
       for (const id of ["dispatchPrompt","reviewQuestion","reviewDiff"]) $(id).value = "";
       $(state.composerMode === "dispatch" ? "dispatchPrompt" : "reviewQuestion").focus();
     });
-    $("nodeSummary").addEventListener("click", () => setView("nodes"));
+    $("gpuVialStrip").addEventListener("click", () => setView("nodes"));
     $("peekRefreshBtn").addEventListener("click", () => {
       const s = state.activePeek;
       if (s) openPeek(s.host, s.adapter, s.session_id);
     });
     $("chatStream").addEventListener("click", ev => {
       const code = ev.target.closest("[data-copy-code]");
-      if (code) copyText(code.parentElement.querySelector("code").textContent);
+      if (code) copyText(code.closest(".code-block").querySelector("code").textContent);
       const pick = ev.target.closest("[data-pick]");
       if (!pick) return;
       $(pick.dataset.pick).value = pick.dataset.value;
