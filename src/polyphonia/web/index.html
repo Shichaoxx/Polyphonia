@@ -12,7 +12,7 @@
   <header class="topbar" id="topbar">
     <div class="topbar-inner">
       <div class="brand">
-        <button class="icon-btn mobile-rail-btn" id="mobileRailBtn" type="button" aria-label="Toggle sidebar">
+        <button class="icon-btn mobile-rail-btn" aria-controls="railPanel" aria-expanded="false" id="mobileRailBtn" type="button" aria-label="Toggle sidebar">
           <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
             <path d="M2.5 4.5H15.5M2.5 9H15.5M2.5 13.5H11" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
           </svg>
@@ -28,11 +28,13 @@
       </div>
 
       <nav class="nav-tabs" aria-label="Main navigation">
-        <button class="nav-tab is-active" type="button" data-view="deck" data-i18n="navDeck">工作台</button>
+        <button class="nav-tab is-active" type="button" data-view="deck" data-i18n="navDeck">对话</button>
+        <button class="nav-tab" type="button" data-view="nodes" data-i18n="navNodes">节点</button>
         <button class="nav-tab" type="button" data-view="ledger" data-i18n="navLedger">记录</button>
         <button class="nav-tab" type="button" data-view="connect" data-i18n="navConnect">接入</button>
       </nav>
 
+      <details class="action-menu"><summary aria-label="Console actions">•••</summary></details>
       <div class="topbar-actions">
         <span class="loopback-pill" id="healthPill" title="127.0.0.1">
           <span class="dot is-sage" id="healthDot"></span>
@@ -70,203 +72,176 @@
     <button class="subtle-btn" id="retryConnectBtn" type="button" data-i18n="btnRetry">重试连接</button>
   </div>
 
-  <!-- 工作台 / Workspace -->
-  <main class="shell" id="viewDeck">
-    <div class="deck-grid">
-      <!-- 左侧主机与适配器栏 / Left sidebar: Hosts & Adapters -->
-      <aside class="rail" id="railPanel" aria-label="Hosts and Adapters">
-        <section class="rail-section">
-          <div class="section-head">
-            <h2 class="section-title" data-i18n="hostsTitle">主机</h2>
-            <button class="subtle-btn" id="openAddHostBtn" type="button" data-i18n="btnAddHost">+ 添加</button>
+  <main id="viewDeck">
+    <aside class="cockpit-sidebar" id="railPanel" aria-label="Sessions">
+      <button class="new-chat" id="newChatBtn" data-i18n="newChat">＋ 新建会话</button>
+      <button class="node-summary" id="nodeSummary" type="button"></button>
+      <div class="tree-tools">
+        <h2 data-i18n="sessionsTitle">会话</h2>
+        <input class="field-input" id="sessionSearchInput" type="search" aria-label="Search sessions" data-i18n-placeholder="searchSessions">
+        <div class="segmented small" id="sessionStatusFilter" role="tablist" aria-label="Session status">
+          <button class="seg-btn is-active" type="button" data-sess-status="" data-i18n="fltAll">全部</button>
+          <button class="seg-btn" type="button" data-sess-status="running" data-i18n="stRunning">运行中</button>
+          <button class="seg-btn" type="button" data-sess-status="idle" data-i18n="stIdle">空闲</button>
+        </div>
+        <details class="tree-filters">
+          <summary data-i18n="filter">筛选</summary>
+          <select id="sessionHostFilter" aria-label="Filter by host"></select>
+          <select id="sessionAdapterFilter" aria-label="Filter by adapter"></select>
+        </details>
+      </div>
+      <div id="sessionList"></div>
+    </aside>
+    <section class="cockpit-chat">
+      <header class="chat-header">
+        <div>
+          <h1 id="peekTitle"></h1>
+          <div id="peekMeta"></div>
+        </div>
+        <div class="chat-actions">
+          <button class="subtle-btn" id="peekChatBtn" type="button" data-i18n="sendToChat" hidden>发送到对话</button>
+          <button class="subtle-btn" id="peekTrackBtn" type="button" data-i18n="trackInChat" hidden>新会话跟踪</button>
+          <button class="subtle-btn" id="peekRefreshBtn" type="button" data-i18n="btnRefresh">刷新</button>
+          <button class="subtle-btn" id="clearTargetSessionBtn" data-i18n="clearTarget" hidden>清除目标</button>
+        </div>
+      </header>
+      <div id="chatStream" tabindex="0" aria-label="Conversation">
+        <div id="welcome"></div>
+        <div id="peekTurns"></div>
+        <div id="liveTurns" aria-live="polite"></div>
+      </div>
+      <div class="composer-dock">
+        <form class="composer-form" id="dispatchForm">
+          <div class="routing">
+            <label class="field">
+              <span class="field-label" data-i18n="lblHost">主机</span>
+              <select class="field-select" id="dispatchHost" required></select>
+            </label>
+            <label class="field">
+              <span class="field-label" data-i18n="lblAdapter">适配器</span>
+              <select class="field-select" id="dispatchAdapter" required></select>
+            </label>
+            <label class="field">
+              <span class="field-label" data-i18n="lblCwd">工作目录</span>
+              <input class="field-input mono" id="dispatchCwd" list="cwdChips" type="text" required placeholder="/path/to/repo">
+            </label>
           </div>
-          <div class="host-list" id="hostList">
-            <div class="empty-hint" data-i18n="loading">正在连接主机…</div>
+          <datalist id="cwdChips"></datalist>
+          <div id="standardPromptGroup">
+            <label class="field">
+              <span class="field-label" data-i18n="lblPrompt">内容</span>
+              <textarea class="field-textarea" id="dispatchPrompt" rows="2" placeholder="输入要发给目标 Agent 的任务说明…" data-i18n-placeholder="phPrompt">
+              </textarea>
+            </label>
           </div>
-        </section>
-
-        <section class="rail-section">
-          <div class="section-head">
-            <h2 class="section-title" data-i18n="voicesTitle">适配器</h2>
-            <button class="subtle-btn" id="openAddAdapterBtn" type="button" data-i18n="btnAddAdapter">+ 自定义</button>
-          </div>
-          <div class="adapter-list" id="adapterList"></div>
-        </section>
-      </aside>
-
-      <!-- 主区：精简状态条、会话列表、派单台 / Main stage -->
-      <div class="stage">
-        <section class="kpi-bar" id="kpiStrip" aria-label="Overview">
-          <div class="kpi">
-            <span class="kpi-value" id="kpiHosts">—</span>
-            <span class="kpi-label" data-i18n="kpiHosts">在线主机</span>
-          </div>
-          <div class="kpi">
-            <span class="kpi-value" id="kpiGpus">—</span>
-            <span class="kpi-label" data-i18n="kpiGpus">空闲 GPU</span>
-          </div>
-          <div class="kpi">
-            <span class="kpi-value" id="kpiVoices">—</span>
-            <span class="kpi-label" data-i18n="kpiVoices">已启用适配器</span>
-          </div>
-          <div class="kpi">
-            <span class="kpi-value" id="kpiSessions">—</span>
-            <span class="kpi-label" data-i18n="kpiSessions">会话</span>
-          </div>
-        </section>
-
-        <!-- 会话与只读查看 / Sessions & peek -->
-        <section class="card" id="sessionsCard">
-          <div class="card-head">
-            <div class="title-group">
-              <h2 class="card-title" data-i18n="sessionsTitle">会话</h2>
-              <div class="segmented small" id="sessionStatusFilter" role="tablist" aria-label="Session status">
-                <button class="seg-btn is-active" type="button" data-sess-status="" data-i18n="fltAll">全部</button>
-                <button class="seg-btn" type="button" data-sess-status="running" data-i18n="stRunning">运行中</button>
-                <button class="seg-btn" type="button" data-sess-status="idle" data-i18n="stIdle">空闲</button>
-              </div>
+          <div id="reviewPromptGroup" hidden>
+            <div class="review-lock-note" data-i18n="reviewLockNote">
+              只读复核自动锁定为只读权限并禁用 GPU。
             </div>
-            <div class="filter-bar">
-              <select class="field-select compact" id="sessionHostFilter" aria-label="Filter by host"></select>
-              <select class="field-select compact" id="sessionAdapterFilter" aria-label="Filter by adapter"></select>
-              <input class="field-input compact" id="sessionSearchInput" type="search" placeholder="按 / 搜索标题、目录或 ID…" data-i18n-placeholder="searchSessions">
-            </div>
+            <label class="field">
+              <span class="field-label" data-i18n="lblReviewQuestion">复核重点</span>
+              <textarea class="field-textarea" id="reviewQuestion" rows="2" placeholder="例如：检查并发锁、路径边界与缺失的测试。" data-i18n-placeholder="phReviewQuestion">
+              </textarea>
+            </label>
+            <label class="field">
+              <span class="field-label" data-i18n="lblReviewDiff">Diff 或代码片段（可选）</span>
+              <textarea class="field-textarea mono" id="reviewDiff" rows="2" placeholder="粘贴 git diff 或相关代码…" data-i18n-placeholder="phReviewDiff">
+              </textarea>
+            </label>
           </div>
-
-          <div class="peek-drawer" id="peekDrawer" hidden>
-            <div class="peek-head">
-              <div>
-                <span class="badge is-sage" data-i18n="peekReadOnly">只读</span>
-                <h3 class="peek-title" id="peekTitle">—</h3>
-                <p class="peek-meta mono" id="peekMeta">—</p>
-              </div>
-              <div class="peek-actions">
-                <button class="subtle-btn" id="peekChatBtn" type="button" data-i18n="sendToChat" hidden>发送到对话</button>
-                <button class="subtle-btn" id="peekTrackBtn" type="button" data-i18n="trackInChat" hidden>新会话跟踪</button>
-                <button class="subtle-btn" id="peekRefreshBtn" type="button" data-i18n="btnRefresh">刷新</button>
-                <button class="subtle-btn" id="peekTargetBtn" type="button" data-i18n="btnUseTarget">发往此会话</button>
-                <button class="icon-btn" id="peekCloseBtn" type="button" aria-label="Close" title="Esc">×</button>
-              </div>
-            </div>
-            <div class="peek-turns" id="peekTurns"></div>
-          </div>
-
-          <div class="session-grid" id="sessionList"></div>
-          <div class="sessions-more" id="sessionsMore" hidden>
-            <button class="ghost-btn" id="toggleAllSessionsBtn" type="button"></button>
-          </div>
-        </section>
-
-        <!-- 派单与代码复核 / Dispatch & Review -->
-        <section class="card" id="composerCard">
-          <div class="card-head">
-            <h2 class="card-title" data-i18n="composerTitle">派单</h2>
+          <div class="composer-tools">
             <div class="segmented" role="tablist" aria-label="Dispatch mode">
               <button class="seg-btn is-active" id="tabStandard" type="button" data-composer-mode="dispatch" data-i18n="tabStandard">任务</button>
               <button class="seg-btn" id="tabReview" type="button" data-composer-mode="cross_review" data-i18n="tabReview">只读复核</button>
             </div>
+            <label class="policy-pill">
+              <span data-i18n="lblSandbox">权限</span>
+              <select id="policyMode">
+                <option value="read_only" data-i18n="modeReadOnly">只读</option>
+                <option value="write" data-i18n="modeWrite">可写</option>
+              </select>
+            </label>
+            <label class="policy-pill">GPU
+              <select id="gpuPolicy">
+                <option value="forbid" data-i18n="gpuForbid">禁用</option>
+                <option value="allow" data-i18n="gpuAllow">允许</option>
+                <option value="require_free" data-i18n="gpuRequireFree">需空闲卡</option>
+              </select>
+            </label>
+            <details class="advanced">
+              <summary data-i18n="advanced">高级</summary>
+              <div class="advanced-fields">
+                <label class="field">
+                  <span class="field-label" data-i18n="lblRepoScope">目录限制（可选，逗号分隔）</span>
+                  <input class="field-input mono" id="dispatchRepoScope" type="text" placeholder="默认跟随主机白名单" data-i18n-placeholder="phRepoScope">
+                </label>
+                <label class="policy-mini" id="minGpusField" hidden>
+                  <span class="field-label" data-i18n="lblMinGpus">最少卡数</span>
+                  <input class="field-input mono" id="dispatchMinGpus" type="number" min="1" max="16" value="1">
+                </label>
+                <label class="policy-mini">
+                  <span class="field-label" data-i18n="lblTimeout">超时 (s)</span>
+                  <input class="field-input mono" id="dispatchTimeout" type="number" min="10" max="1800" value="180">
+                </label>
+                <label class="check-field" id="waitField">
+                  <input type="checkbox" checked id="dispatchWait">
+                  <span data-i18n="lblWait">等待回复</span>
+                </label>
+                <label class="field">
+                  <span class="field-label">
+                    <span data-i18n="lblTargetSession">会话 ID（可选）</span>
+                  </span>
+                  <input class="field-input mono" id="dispatchTargetSession" type="text" placeholder="留空则新建一次性运行" data-i18n-placeholder="phTargetSession">
+                </label>
+              </div>
+            </details>
+            <div class="composer-actions">
+              <button class="ghost-btn" id="dispatchDryRunBtn" type="button" data-i18n="btnDryRun">预检</button>
+              <button class="primary-btn" id="dispatchSubmitBtn" type="submit" data-i18n="btnDispatch">发送</button>
+            </div>
           </div>
-
-          <form class="composer-form" id="dispatchForm">
-            <div class="form-row cols-3">
-              <label class="field">
-                <span class="field-label" data-i18n="lblHost">主机</span>
-                <select class="field-select" id="dispatchHost" required></select>
-              </label>
-              <label class="field">
-                <span class="field-label" data-i18n="lblAdapter">适配器</span>
-                <select class="field-select" id="dispatchAdapter" required></select>
-              </label>
-              <label class="field">
-                <span class="field-label">
-                  <span data-i18n="lblTargetSession">会话 ID（可选）</span>
-                  <button class="inline-clear" id="clearTargetSessionBtn" type="button" hidden data-i18n="btnClear">清除</button>
-                </span>
-                <input class="field-input mono" id="dispatchTargetSession" type="text" placeholder="留空则新建一次性运行" data-i18n-placeholder="phTargetSession">
-              </label>
-            </div>
-
-            <div class="form-row cols-2">
-              <label class="field">
-                <span class="field-label" data-i18n="lblCwd">工作目录</span>
-                <input class="field-input mono" id="dispatchCwd" type="text" required placeholder="/path/to/repo">
-                <span class="quick-chips" id="cwdChips"></span>
-              </label>
-              <label class="field">
-                <span class="field-label" data-i18n="lblRepoScope">目录限制（可选，逗号分隔）</span>
-                <input class="field-input mono" id="dispatchRepoScope" type="text" placeholder="默认跟随主机白名单" data-i18n-placeholder="phRepoScope">
-              </label>
-            </div>
-
-            <div class="policy-band" id="policyBand">
-              <div class="policy-group">
-                <span class="field-label" data-i18n="lblSandbox">权限</span>
-                <div class="segmented small" id="modeSegment">
-                  <button class="seg-btn is-active" type="button" data-policy-mode="read_only" data-i18n="modeReadOnly">只读</button>
-                  <button class="seg-btn" type="button" data-policy-mode="write" data-i18n="modeWrite">可写</button>
-                </div>
-              </div>
-              <div class="policy-group">
-                <span class="field-label" data-i18n="lblGpuPolicy">GPU</span>
-                <div class="segmented small" id="gpuSegment">
-                  <button class="seg-btn is-active" type="button" data-gpu-policy="forbid" data-i18n="gpuForbid">禁用</button>
-                  <button class="seg-btn" type="button" data-gpu-policy="allow" data-i18n="gpuAllow">允许</button>
-                  <button class="seg-btn" type="button" data-gpu-policy="require_free" data-i18n="gpuRequireFree">需空闲卡</button>
-                </div>
-              </div>
-              <label class="policy-mini" id="minGpusField" hidden>
-                <span class="field-label" data-i18n="lblMinGpus">最少卡数</span>
-                <input class="field-input mono" id="dispatchMinGpus" type="number" min="1" max="16" value="1">
-              </label>
-              <label class="policy-mini">
-                <span class="field-label" data-i18n="lblTimeout">超时 (s)</span>
-                <input class="field-input mono" id="dispatchTimeout" type="number" min="10" max="1800" value="180">
-              </label>
-              <label class="check-field" id="waitField">
-                <input type="checkbox" id="dispatchWait">
-                <span data-i18n="lblWait">等待回复</span>
-              </label>
-            </div>
-
-            <div id="standardPromptGroup">
-              <label class="field">
-                <span class="field-label" data-i18n="lblPrompt">内容</span>
-                <textarea class="field-textarea" id="dispatchPrompt" rows="4" placeholder="输入要发给目标 Agent 的任务说明…" data-i18n-placeholder="phPrompt"></textarea>
-              </label>
-            </div>
-
-            <div id="reviewPromptGroup" hidden>
-              <div class="review-lock-note" data-i18n="reviewLockNote">
-                只读复核自动锁定为只读权限并禁用 GPU。
-              </div>
-              <label class="field">
-                <span class="field-label" data-i18n="lblReviewQuestion">复核重点</span>
-                <textarea class="field-textarea" id="reviewQuestion" rows="2" placeholder="例如：检查并发锁、路径边界与缺失的测试。" data-i18n-placeholder="phReviewQuestion"></textarea>
-              </label>
-              <label class="field">
-                <span class="field-label" data-i18n="lblReviewDiff">Diff 或代码片段（可选）</span>
-                <textarea class="field-textarea mono" id="reviewDiff" rows="4" placeholder="粘贴 git diff 或相关代码…" data-i18n-placeholder="phReviewDiff"></textarea>
-              </label>
-            </div>
-
-            <div class="composer-foot">
-              <div class="contract-preview" id="contractPreview"></div>
-              <div class="composer-actions">
-                <button class="ghost-btn" id="dispatchDryRunBtn" type="button" data-i18n="btnDryRun">预检</button>
-                <button class="primary-btn" id="dispatchSubmitBtn" type="submit" data-i18n="btnDispatch">发送</button>
-              </div>
-            </div>
-          </form>
-
-          <div class="receipt-box" id="receiptBox" hidden>
-            <div id="receiptContent"></div>
-            <button class="subtle-btn" id="receiptChatBtn" type="button" data-i18n="sendToChat" hidden>发送到对话</button>
-          </div>
-        </section>
+        </form>
       </div>
+    </section>
+  </main>
+  <main class="shell" id="viewNodes" hidden>
+    <section class="kpi-bar" id="kpiStrip" aria-label="Overview">
+      <div class="kpi">
+        <span class="kpi-value" id="kpiHosts">—</span>
+        <span class="kpi-label" data-i18n="kpiHosts">在线主机</span>
+      </div>
+      <div class="kpi">
+        <span class="kpi-value" id="kpiGpus">—</span>
+        <span class="kpi-label" data-i18n="kpiGpus">空闲 GPU</span>
+      </div>
+      <div class="kpi">
+        <span class="kpi-value" id="kpiVoices">—</span>
+        <span class="kpi-label" data-i18n="kpiVoices">已启用适配器</span>
+      </div>
+      <div class="kpi">
+        <span class="kpi-value" id="kpiSessions">—</span>
+        <span class="kpi-label" data-i18n="kpiSessions">会话</span>
+      </div>
+    </section>
+    <div class="nodes-grid">
+      <section class="rail-section">
+        <div class="section-head">
+          <h2 class="section-title" data-i18n="hostsTitle">主机</h2>
+          <button class="subtle-btn" id="openAddHostBtn" type="button" data-i18n="btnAddHost">+ 添加</button>
+        </div>
+        <div class="host-list" id="hostList">
+          <div class="empty-hint" data-i18n="loading">正在连接主机…</div>
+        </div>
+      </section>
+      <section class="rail-section">
+        <div class="section-head">
+          <h2 class="section-title" data-i18n="voicesTitle">适配器</h2>
+          <button class="subtle-btn" id="openAddAdapterBtn" type="button" data-i18n="btnAddAdapter">+ 自定义</button>
+        </div>
+        <div class="adapter-list" id="adapterList"></div>
+      </section>
     </div>
   </main>
-
   <!-- 记录 / History -->
   <main class="shell" id="viewLedger" hidden>
     <section class="card">

@@ -5,7 +5,7 @@
   // 双语词典（简洁工具化用语，默认中文）/ Bilingual UI dictionary (concise tool copy)
   const I18N = {
     zh: {
-      navDeck: "工作台",
+      navDeck: "对话", navNodes: "节点", newChat: "＋ 新建会话", advanced: "高级", filter: "筛选", clearTarget: "清除目标", newSession: "新建外部 Agent 会话", welcome: "选择 Agent，开始对话", you: "你",
       navLedger: "记录",
       navConnect: "接入",
       btnRefresh: "刷新",
@@ -23,7 +23,7 @@
       kpiVoices: "已启用适配器",
       kpiSessions: "会话",
       sessionsTitle: "会话",
-      searchSessions: "搜索标题、目录或 ID…",
+      searchSessions: "搜索标题、目录或主机…",
       peekReadOnly: "只读",
       sendToChat: "发送到对话",
       trackInChat: "新会话跟踪",
@@ -118,7 +118,7 @@
       },
     },
     en: {
-      navDeck: "Workspace",
+      navDeck: "Chat", navNodes: "Nodes", newChat: "＋ New chat", advanced: "Advanced", filter: "Filters", clearTarget: "Clear target", newSession: "New Agent Session", welcome: "Choose an agent to begin", you: "You",
       navLedger: "History",
       navConnect: "Connect",
       btnRefresh: "Refresh",
@@ -136,7 +136,7 @@
       kpiVoices: "Adapters on",
       kpiSessions: "Sessions",
       sessionsTitle: "Sessions",
-      searchSessions: "Search title, path, or ID…",
+      searchSessions: "Search title, path, or host…",
       peekReadOnly: "Read-only",
       sendToChat: "Send to chat",
       trackInChat: "Track in chat",
@@ -255,7 +255,7 @@
     sessionAdapterFilter: "",
     sessionStatusFilter: "",
     sessionSearch: "",
-    showAllSessions: false,
+    hostTheme: null,
     autoRefresh: false,
     autoRefreshTimer: null,
     activePeek: null,
@@ -309,7 +309,7 @@
     for (const block of blocks) {
       if (block.startsWith("```") && block.endsWith("```") && block.length >= 6) {
         const inner = block.slice(3, -3).replace(/^[a-zA-Z0-9_-]*\n/, "");
-        out.push(`<pre class="md-code"><code>${esc(inner.trimEnd())}</code></pre>`);
+        out.push(`<div class="code-block"><button type="button" class="subtle-btn" data-copy-code>${esc(t("btnCopy"))}</button><pre class="md-code"><code>${esc(inner.trimEnd())}</code></pre></div>`);
         continue;
       }
       const lines = block.split("\n");
@@ -435,6 +435,7 @@
 
   function applyTheme() {
     document.documentElement.setAttribute("data-theme", state.theme);
+    document.documentElement.toggleAttribute("data-theme-override", Boolean(state.hostTheme && state.theme !== state.hostTheme));
     // 亮色显示月亮提示切换暗色，暗色显示太阳提示切换亮色 / Show moon in light mode and sun in dark mode
     setSvgHidden($("themeIconSun"), state.theme !== "dark");
     setSvgHidden($("themeIconMoon"), state.theme === "dark");
@@ -456,6 +457,9 @@
 
   function setView(view) {
     state.view = view;
+    toggleMobileRail(false);
+    $("mobileRailBtn").hidden = view !== "deck";
+    $("viewNodes").hidden = view !== "nodes";
     $("viewDeck").hidden = view !== "deck";
     $("viewLedger").hidden = view !== "ledger";
     $("viewConnect").hidden = view !== "connect";
@@ -477,6 +481,7 @@
     const enabledVoices = adapters.filter((a) => a.enabled).length;
     const sessions = state.overview.sessions || [];
 
+    $("nodeSummary").textContent = state.lang === "zh" ? `${hosts.length} 主机 · ${freeGpus} 空闲 GPU  ›` : `${hosts.length} hosts · ${freeGpus} free GPUs  ›`;
     $("kpiHosts").textContent = `${reachable}/${hosts.length}`;
     $("kpiGpus").textContent = gpus.length ? `${freeGpus}/${gpus.length}` : "CPU";
     $("kpiVoices").textContent = `${enabledVoices}/${adapters.length}`;
@@ -618,8 +623,12 @@
       $("dispatchAdapter").value = prevDispatchAd;
     }
 
+    if ((prevDispatchHost && prevDispatchHost !== $("dispatchHost").value) ||
+        (prevDispatchAd && prevDispatchAd !== $("dispatchAdapter").value)) {
+      if (prevDispatchHost !== $("dispatchHost").value) $("dispatchCwd").value = "";
+      closePeek();
+    }
     renderCwdChips();
-    renderContractPreview();
   }
 
   function renderCwdChips() {
@@ -629,85 +638,105 @@
     if (repos.length && !$("dispatchCwd").value.trim()) {
       $("dispatchCwd").value = repos[0];
     }
-    $("cwdChips").innerHTML = repos.map((repo) =>
-      `<button class="quick-chip" type="button" data-fill-cwd="${esc(repo)}">${esc(repo)}</button>`
-    ).join("");
+    $("cwdChips").innerHTML = repos.map(repo => `<option value="${esc(repo)}"></option>`).join("");
   }
 
-  // 渲染实时会话卡片 / Render live sessions
+  const colors = new Map(Object.entries({
+    codex: "#10b981", "claude-code": "#f59e0b", pi: "#8b5cf6", hermes: "#06b6d4", antigravity: "#3b82f6",
+  }));
+  const color = adapter => colors.get(adapter) || "#64748b";
+  const sessionKey = s => JSON.stringify([s.host, s.adapter, s.session_id]);
+  const repoLabel = cwd => (cwd || "").split("/").filter(Boolean).pop() || cwd || "—";
+  const collapsed = new Set();
+
   function renderSessions() {
+    const groups = new Map();
     const query = state.sessionSearch.trim().toLowerCase();
-    const sessions = (state.overview.sessions || []).filter((s) => {
-      if (state.sessionHostFilter && s.host !== state.sessionHostFilter) return false;
-      if (state.sessionAdapterFilter && s.adapter !== state.sessionAdapterFilter) return false;
-      if (state.sessionStatusFilter && s.status !== state.sessionStatusFilter) return false;
-      if (query) {
-        const hay = `${s.title} ${s.cwd} ${s.session_id} ${s.host} ${s.adapter}`.toLowerCase();
-        if (!hay.includes(query)) return false;
-      }
-      return true;
-    });
-
-    if (!sessions.length) {
-      $("sessionList").innerHTML = `<div class="empty-hint">${esc(t("noSessions"))}</div>`;
-      $("sessionsMore").hidden = true;
-      return;
+    for (const s of state.overview.sessions) {
+      const host = state.overview.hosts.find(h => h.name === s.host);
+      if ((state.sessionHostFilter && state.sessionHostFilter !== s.host) ||
+          (state.sessionAdapterFilter && state.sessionAdapterFilter !== s.adapter) ||
+          (state.sessionStatusFilter && state.sessionStatusFilter !== s.status) ||
+          ![s.title, s.cwd, s.host, host?.label, s.adapter, s.session_id].join(" ").toLowerCase().includes(query)) continue;
+      if (!groups.has(s.host)) groups.set(s.host, new Map());
+      const dirs = groups.get(s.host);
+      if (!dirs.has(s.cwd)) dirs.set(s.cwd, []);
+      dirs.get(s.cwd).push(s);
     }
-
-    const limit = state.showAllSessions || query || state.sessionStatusFilter ? sessions.length : 6;
-    const visible = sessions.slice(0, limit);
-    if (sessions.length > 6 && !query && !state.sessionStatusFilter) {
-      $("sessionsMore").hidden = false;
-      $("toggleAllSessionsBtn").textContent = state.showAllSessions
-        ? (state.lang === "zh" ? "收起会话列表" : "Show fewer sessions")
-        : (state.lang === "zh" ? `展开全部 ${sessions.length} 个会话` : `Show all ${sessions.length} sessions`);
-    } else {
-      $("sessionsMore").hidden = true;
+    function group(key, label, body, count) {
+      return `<details data-group="${esc(key)}" ${query || !collapsed.has(key) ? "open" : ""}><summary title="${esc(label)}"><span>${esc(label)}</span><small>${count}</small></summary>${body}</details>`;
     }
+    function row(s) {
+      const selected = state.activePeek && sessionKey(state.activePeek) === sessionKey(s);
+      return `<button class="session-row" aria-pressed="${!!selected}" data-session="${esc(sessionKey(s))}" style="--agent:${color(s.adapter)}">
+        <i class="agent-dot ${s.status === "running" ? "running" : ""}"></i><strong>${esc(s.title || s.session_id)}</strong>
+        <span class="row-meta"><span>${esc(s.adapter)}</span><time>${esc(formatRelative(s.updated_at))}</time></span></button>`;
+    }
+    $("sessionList").innerHTML = Array.from(groups, ([host, dirs]) => {
+      const projects = Array.from(dirs, ([cwd, sessions]) => group(JSON.stringify([host,cwd]), repoLabel(cwd), sessions.map(row).join(""), sessions.length));
+      return group(JSON.stringify([host]), state.overview.hosts.find(h => h.name === host)?.label || host, projects.join(""), dirs.size);
+    }).join("") || `<div class="empty-hint">${esc(t("noSessions"))}</div>`;
+  }
 
-    $("sessionList").innerHTML = visible.map((s) => {
-      const isActive = state.activePeek && state.activePeek.session_id === s.session_id && state.activePeek.host === s.host;
-      const shortId = s.session_id.length > 14 ? `${s.session_id.slice(0, 8)}…${s.session_id.slice(-4)}` : s.session_id;
-      return `
-        <article class="session-card ${isActive ? "is-active-peek" : ""}" data-card-host="${esc(s.host)}" data-card-adapter="${esc(s.adapter)}" data-card-id="${esc(s.session_id)}">
-          <div class="session-top">
-            <div class="session-badges">
-              <span class="badge is-mineral">${esc(s.adapter)}</span>
-              <span class="badge is-muted">${esc(s.host)}</span>
-              ${statusBadge(s.status)}
-            </div>
-            <span class="session-time">${esc(formatRelative(s.updated_at))}</span>
-          </div>
-          <h3 class="session-title" title="${esc(s.title)}">${esc(s.title || s.session_id)}</h3>
-          <div class="session-path mono" title="${esc(s.cwd || "—")}">${esc(s.cwd || "—")}</div>
-          <div class="session-foot">
-            <button class="copy-id-btn mono" type="button" data-copy-id="${esc(s.session_id)}" title="${esc(s.session_id)}">${esc(shortId)}</button>
-            <div class="session-actions">
-              <button class="subtle-btn" type="button" data-peek-host="${esc(s.host)}" data-peek-adapter="${esc(s.adapter)}" data-peek-id="${esc(s.session_id)}">${esc(t("peek"))}</button>
-              <button class="subtle-btn" type="button" data-target-host="${esc(s.host)}" data-target-adapter="${esc(s.adapter)}" data-target-id="${esc(s.session_id)}" data-target-cwd="${esc(s.cwd || "")}">${esc(t("target"))}</button>
-            </div>
-          </div>
-        </article>`;
+  // Keep in-flight exchanges attached to their originating conversation during navigation.
+  const sessionChats = new Map();
+  function conversation() { return { turns: [], exchanges: [], error: "", loading: false }; }
+  let chat = conversation();
+  let peekRequest = 0;
+
+  function message(role, body, label) {
+    return `<article class="bubble ${role}"><header>${esc(label)}</header>${renderSafeMarkdown(body)}</article>`;
+  }
+
+  function turnText(turn) {
+    const body = turn.message || turn.text || turn.content;
+    if (typeof body === "string") return body;
+    if (Array.isArray(body)) return body.map(part => part.text || "").join("\n");
+    return body?.text || turn.type || "";
+  }
+
+  function renderChat() {
+    const session = state.activePeek;
+    const host = $("dispatchHost").value;
+    const adapter = $("dispatchAdapter").value;
+    const cwd = $("dispatchCwd").value;
+    const title = session?.title || session?.session_id || t("newSession");
+    $("peekTitle").textContent = title;
+    document.querySelector(".cockpit-chat").style.setProperty("--agent", color(adapter));
+    $("peekMeta").innerHTML = [`<span><i class="agent-dot"></i> ${esc(adapter || "—")}</span>`,
+      `<span>${esc(host || "—")}</span>`, `<code title="${esc(cwd)}">${esc(cwd || "—")}</code>`,
+      statusBadge(session?.status || "idle")].join("");
+    $("peekRefreshBtn").hidden = !session;
+    $("clearTargetSessionBtn").hidden = !$("dispatchTargetSession").value;
+    if (!session) {
+      const latest = chat.exchanges.at(-1)?.record;
+      setChatSummary("peekChatBtn", latest ? [host, adapter, latest.status || (latest.allowed ? "Dry run passed" : "Dry run blocked"), latest.dispatch_id].filter(Boolean).join(" · ") : "");
+    }
+    const empty = !session && !chat.exchanges.length;
+    $("welcome").hidden = !empty;
+    if (empty) {
+      const h = state.overview.hosts.find(item => item.name === host);
+      const picks = (key, label, options, current) => `<div class="pick-group"><h3>${esc(label)}</h3><div>${options.map(([value, name]) =>
+        `<button type="button" data-pick="${key}" data-value="${esc(value)}" aria-pressed="${value === current}" title="${esc(value)}">${key === "dispatchAdapter" ? `<i class="agent-dot" style="--agent:${color(value)}"></i>` : ""}${esc(name)}</button>`).join("") || "—"}</div></div>`;
+      $("welcome").innerHTML = `<div class="signal" aria-hidden="true">${[14,28,42,22,34,16].map(n => `<i style="height:${n}px"></i>`).join("")}</div>
+        <h2>${esc(t("welcome"))}</h2>` +
+        picks("dispatchHost", t("lblHost"), state.overview.hosts.filter(h => h.enabled).map(h => [h.name,h.label || h.name]),host) +
+        picks("dispatchAdapter", t("lblAdapter"), state.overview.adapters.filter(a => a.enabled).map(a => [a.name,a.label || a.name]),adapter) +
+        picks("dispatchCwd", t("lblCwd"), (h?.allowed_repos || []).map(r => [r,repoLabel(r)]),cwd);
+    }
+    $("peekTurns").innerHTML = chat.turns.map(turn => {
+      const user = turn.type === "user_message" || turn.role === "user";
+      return message(user ? "user" : "agent", turnText(turn), user ? t("you") : adapter);
+    }).join("") + (chat.error || chat.loading || (session && !chat.turns.length) ?
+      `<p class="chat-note">${esc(chat.error || (chat.loading ? "…" : t("noTurns")))}</p>` : "");
+    $("liveTurns").innerHTML = chat.exchanges.map(x => {
+      const waiting = state.lang === "zh" ? `正在等待 ${x.adapter} 回复…` : `Waiting for ${x.adapter}…`;
+      return (x.dryRun ? "" : message("user", x.prompt, t("you"))) +
+        (!x.record ? `<div class="pending">${esc(waiting)}</div>` :
+          x.record.status === "completed" && x.record.output ? message("agent", x.record.output, x.adapter) : `<article class="receipt-box">${receiptHtml(x.record)}</article>`);
     }).join("");
   }
-
-  // 渲染策略契约预览条 / Render live guardrail contract summary
-  function renderContractPreview() {
-    const isReview = state.composerMode === "cross_review";
-    const mode = isReview ? "read_only" : state.policyMode;
-    const gpu = isReview ? "forbid" : state.gpuPolicy;
-    const host = $("dispatchHost").value || "—";
-    const adapter = $("dispatchAdapter").value || "—";
-    const modeChip = mode === "read_only"
-      ? `<span class="badge is-sage">MODE: READ-ONLY</span>`
-      : `<span class="badge is-accent">MODE: WORKSPACE WRITE</span>`;
-    const gpuChip = gpu === "forbid"
-      ? `<span class="badge is-sage">GPU: FORBID</span>`
-      : gpu === "require_free"
-        ? `<span class="badge is-ochre">GPU: REQUIRE ≥ ${esc($("dispatchMinGpus").value || 1)} FREE</span>`
-        : `<span class="badge is-muted">GPU: ALLOW</span>`;
-    $("contractPreview").innerHTML = `${modeChip}${gpuChip}<span class="mono">${esc(host)} / ${esc(adapter)}</span>`;
-  }
+  function bottom() { $("chatStream").scrollTop = $("chatStream").scrollHeight; }
 
   function syncComposerUi() {
     const isReview = state.composerMode === "cross_review";
@@ -717,28 +746,16 @@
     $("tabReview").classList.toggle("is-active", isReview);
     $("dispatchSubmitBtn").textContent = isReview ? t("btnCrossReview") : t("btnDispatch");
 
-    document.querySelectorAll("[data-policy-mode]").forEach((btn) => {
-      const val = btn.dataset.policyMode;
-      btn.disabled = isReview;
-      btn.classList.toggle("is-active", (isReview ? "read_only" : state.policyMode) === val);
-      btn.classList.toggle("is-warn", val === "write");
-    });
-    document.querySelectorAll("[data-gpu-policy]").forEach((btn) => {
-      const val = btn.dataset.gpuPolicy;
-      btn.disabled = isReview;
-      btn.classList.toggle("is-active", (isReview ? "forbid" : state.gpuPolicy) === val);
-    });
+    $("policyMode").disabled = $("gpuPolicy").disabled = isReview;
+    $("policyMode").value = isReview ? "read_only" : state.policyMode;
+    $("gpuPolicy").value = isReview ? "forbid" : state.gpuPolicy;
     $("minGpusField").hidden = isReview || state.gpuPolicy !== "require_free";
     $("clearTargetSessionBtn").hidden = !$("dispatchTargetSession").value.trim();
-    renderContractPreview();
+    renderChat();
   }
 
   // 渲染派单或预检回执 / Render dispatch or dry-run receipt inline
-  function renderReceipt(record) {
-    const box = $("receiptContent");
-    $("receiptBox").hidden = false;
-    const status = record.dry_run ? (record.allowed ? "Dry run passed" : "Dry run blocked") : record.status;
-    setChatSummary("receiptChatBtn", [record.host, record.adapter, status, record.dispatch_id].filter(Boolean).join(" · "));
+  function receiptHtml(record) {
     if (record.dry_run) {
       const ok = Boolean(record.allowed);
       const badge = ok
@@ -751,7 +768,7 @@
         ? `<details class="ledger-details"><summary>${esc(state.lang === "zh" ? "查看将发送的护栏提示" : "Inspect guarded prompt")}</summary><pre class="receipt-pre mono">${esc(record.guarded_prompt_preview)}</pre></details>`
         : "";
       const freeInfo = record.free_gpus !== null && record.free_gpus !== undefined ? `<span>free_gpus: ${esc(record.free_gpus)}</span>` : "";
-      box.innerHTML = `
+      return `
         <div class="receipt-head">
           <div class="session-badges">
             ${badge}
@@ -769,7 +786,6 @@
         ${errBlock}
         ${previewBlock}
       `;
-      return;
     }
     const errBlock = record.error
       ? `<pre class="receipt-pre mono" style="color:var(--crimson)">${esc(JSON.stringify(record.error, null, 2))}</pre>`
@@ -777,7 +793,7 @@
     const outBlock = record.output
       ? `<pre class="receipt-pre mono">${esc(record.output)}</pre>`
       : "";
-    box.innerHTML = `
+    return `
       <div class="receipt-head">
         <div class="session-badges">
           ${statusBadge(record.status)}
@@ -936,10 +952,10 @@
       }
       renderAll();
       if (launch) {
-        if (overview.hosts.some(h => h.enabled && h.name === launch.host)) $("dispatchHost").value = launch.host;
+        if (overview.hosts.some(h => h.enabled && h.name === launch.host)) { $("dispatchHost").value = launch.host; $("dispatchCwd").value = ""; }
         if (overview.adapters.some(a => a.enabled && a.name === launch.adapter)) $("dispatchAdapter").value = launch.adapter;
         renderCwdChips();
-        renderContractPreview();
+        renderChat();
         setView(launch.view || "deck");
       }
     } catch (err) {
@@ -950,97 +966,62 @@
     }
   }
 
-  // 只读窥探会话 / Read-only session peek
-  let peekRequest = 0;
-  async function openPeek(host, adapter, sessionId) {
+  async function openPeek(host, adapter, sessionId, background = false) {
+    const stream = $("chatStream");
+    const follow = !background || stream.scrollHeight - stream.scrollTop - stream.clientHeight < 24;
     const request = ++peekRequest;
-    const drawer = $("peekDrawer");
+    const key = sessionKey({host, adapter, session_id: sessionId});
+    const session = state.overview.sessions.find(s => sessionKey(s) === key) || {host, adapter, session_id: sessionId, cwd: $("dispatchCwd").value};
+    state.activePeek = session;
+    if (!sessionChats.has(key)) sessionChats.set(key, conversation());
+    chat = sessionChats.get(key);
+    $("dispatchHost").value = host;
+    $("dispatchAdapter").value = adapter;
+    $("dispatchCwd").value = session.cwd || "";
+    $("dispatchTargetSession").value = sessionId;
+    chat.loading = !background;
+    chat.error = "";
     setChatSummary("peekChatBtn", "");
     setChatSummary("peekTrackBtn", "");
-    drawer.hidden = false;
-    $("peekTitle").textContent = state.lang === "zh" ? "正在只读读取会话记录…" : "Reading session turns…";
-    $("peekMeta").textContent = `${host} / ${adapter} / ${sessionId}`;
-    $("peekTurns").innerHTML = "";
+    if (!background) toggleMobileRail(false);
+    renderSessions();
+    renderChat();
     try {
-      const data = await api(`/api/sessions/${encodeURIComponent(host)}/${encodeURIComponent(adapter)}/${encodeURIComponent(sessionId)}/peek?tail=8`);
+      const data = await api(`/api/sessions/${encodeURIComponent(host)}/${encodeURIComponent(adapter)}/${encodeURIComponent(sessionId)}/peek?tail=20`);
       if (request !== peekRequest) return;
-      const sess = data.session || {};
-      state.activePeek = { host, adapter, session_id: sessionId, cwd: sess.cwd || "" };
-      $("peekTitle").textContent = sess.title || sessionId;
-      $("peekMeta").textContent = `${host} · ${adapter} · ${sess.cwd || "—"} · ${sessionId}`;
-      const turns = data.turns || [];
-      const lastMessage = String(turns.at(-1)?.message || "").slice(0, 200);
-      setChatSummary("peekChatBtn", [host, adapter, sess.title || sessionId, lastMessage].filter(Boolean).join(" · "));
-      if (bridge) {
-        const latest = turns.slice(-4).map(turn => ({
-          type: turn.type || "message",
-          text: String(turn.message || turn.text || "").slice(0, 400),
-        }));
-        setChatSummary("peekTrackBtn", [
-          "Use Polyphonia to track this external session and continue it when asked.",
-          JSON.stringify({ ...state.activePeek, latest_turns: latest }),
-        ].join("\n"));
-      }
-      if (!turns.length) {
-        $("peekTurns").innerHTML = `<div class="empty-hint">${esc(t("noTurns"))}</div>`;
-      } else {
-        $("peekTurns").innerHTML = turns.map((turn) => {
-          const kind = turn.type || "message";
-          const cls = kind === "user_message" ? "is-mineral"
-            : kind === "task_complete" ? "is-sage"
-            : kind === "turn_aborted" ? "is-crimson"
-            : "is-muted";
-          const hasText = typeof turn.message === "string" || typeof turn.text === "string";
-          const rawMsg = hasText ? (turn.message || turn.text || "") : JSON.stringify(turn);
-          const msg = rawMsg.trim()
-            ? rawMsg
-            : (kind === "task_started"
-              ? (state.lang === "zh" ? `新轮次开始（${turn.turn_id || "—"}）` : `Turn started (${turn.turn_id || "—"})`)
-              : (state.lang === "zh" ? "（无文本正文）" : "(no text body)"));
-          return `
-            <div class="turn-item">
-              <div class="turn-head">
-                <span class="badge ${cls}">${esc(kind)}</span>
-                <span class="session-time">${esc(formatRelative(turn.timestamp))}</span>
-              </div>
-              ${renderSafeMarkdown(msg)}
-            </div>`;
-        }).join("");
-        // 默认滚到底部，直接呈现最新一轮回复 / Scroll to bottom to surface the latest turn immediately
-        $("peekTurns").scrollTop = $("peekTurns").scrollHeight;
-      }
-      renderSessions();
-      drawer.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      if (data.found === false) throw new Error(state.lang === "zh" ? "会话不存在" : "Session not found");
+      Object.assign(session, data.session);
+      if (session.cwd) $("dispatchCwd").value = session.cwd;
+      chat.turns = data.turns || [];
+      // Drop local echoes only once the upstream log contains the completed exchange.
+      chat.exchanges = chat.exchanges.filter(x => !x.record?.output || !chat.turns.some(turn =>
+        turn.timestamp && Date.parse(turn.timestamp) >= x.started &&
+        turnText(turn).trim() === x.record.output.trim()));
+      const summary = [host, adapter, session.title || sessionId, turnText(chat.turns.at(-1) || {}).slice(0,200)].filter(Boolean).join(" · ");
+      setChatSummary("peekChatBtn", summary);
+      setChatSummary("peekTrackBtn", "Use Polyphonia to track this external session and continue it when asked.\n" +
+        JSON.stringify({host, adapter, session_id: sessionId, cwd: session.cwd, latest_turns: chat.turns.slice(-4).map(turn => turnText(turn).slice(0,400))}));
     } catch (err) {
-      if (request !== peekRequest) return;
-      setConnectionStatus(false);
-      $("peekTitle").textContent = state.lang === "zh" ? "读取失败" : "Peek failed";
-      $("peekTurns").innerHTML = `<div class="empty-hint" style="color:var(--crimson)">${esc(err.message)}</div>`;
+      if (request === peekRequest) chat.error = err.message;
+    } finally {
+      if (request === peekRequest) {
+        chat.loading = false;
+        renderChat();
+        if (follow) bottom();
+      }
     }
   }
 
   function closePeek() {
     ++peekRequest;
-    $("peekDrawer").hidden = true;
     state.activePeek = null;
+    chat = conversation();
+    $("dispatchTargetSession").value = "";
+    setChatSummary("peekChatBtn", "");
+    setChatSummary("peekTrackBtn", "");
+    toggleMobileRail(false);
     renderSessions();
-  }
-
-  function targetSessionInComposer(host, adapter, sessionId, cwd) {
-    if (host) $("dispatchHost").value = host;
-    if (adapter) $("dispatchAdapter").value = adapter;
-    $("dispatchTargetSession").value = sessionId || "";
-    if (cwd) $("dispatchCwd").value = cwd;
-    renderCwdChips();
-    syncComposerUi();
-    const card = $("composerCard");
-    card.scrollIntoView({ behavior: "smooth", block: "start" });
-    card.classList.remove("is-pulsing");
-    void card.offsetWidth;
-    card.classList.add("is-pulsing");
-    const targetInput = state.composerMode === "cross_review" ? $("reviewQuestion") : $("dispatchPrompt");
-    if (targetInput) setTimeout(() => targetInput.focus(), 220);
-    showToast(state.lang === "zh" ? `已选用会话 ${sessionId.slice(0, 10)}…` : `Selected ${sessionId.slice(0, 10)}…`);
+    renderChat();
   }
 
   // 移动端抽屉开关 / Mobile rail drawer
@@ -1050,6 +1031,7 @@
     const next = open !== undefined ? open : !rail.classList.contains("is-open");
     rail.classList.toggle("is-open", next);
     backdrop.hidden = !next;
+    $("mobileRailBtn").setAttribute("aria-expanded", String(next));
   }
 
   // 绑定所有交互事件 / Wire UI event handlers
@@ -1058,7 +1040,14 @@
       btn.addEventListener("click", () => setView(btn.dataset.view));
     });
 
-    $("refreshBtn").addEventListener("click", () => refreshOverview(false));
+    async function refreshConsole(silent) {
+      const current = state.activePeek;
+      await refreshOverview(silent);
+      if (current && state.activePeek === current && state.view === "deck") {
+        await openPeek(current.host, current.adapter, current.session_id, true);
+      }
+    }
+    $("refreshBtn").addEventListener("click", () => refreshConsole(false));
     $("retryConnectBtn").addEventListener("click", () => refreshOverview(false));
     $("autoRefreshBtn").addEventListener("click", () => {
       state.autoRefresh = !state.autoRefresh;
@@ -1070,7 +1059,7 @@
       clearInterval(state.autoRefreshTimer);
       if (state.autoRefresh) {
         state.autoRefreshTimer = setInterval(() => {
-          if (!document.hidden) refreshOverview(true);
+          if (!document.hidden) refreshConsole(true);
         }, 15000);
         showToast(state.lang === "zh" ? "已开启 15 秒自动刷新" : "Auto-refresh every 15s");
       } else {
@@ -1100,11 +1089,13 @@
         $("sessionHostFilter").value = state.selectedHost;
         if (state.selectedHost) {
           $("dispatchHost").value = state.selectedHost;
+          $("dispatchCwd").value = "";
+          closePeek();
           renderCwdChips();
         }
         renderHosts();
         renderSessions();
-        renderContractPreview();
+        renderChat();
         toggleMobileRail(false);
         return;
       }
@@ -1166,6 +1157,7 @@
         renderKpis();
         renderAdapters();
         renderSelectors();
+        renderChat();
         showToast(`${updated.label}: ${updated.enabled ? "ON" : "OFF"}`);
       } catch (err) {
         showToast(err.message);
@@ -1189,11 +1181,6 @@
       state.sessionSearch = ev.target.value;
       renderSessions();
     });
-    $("toggleAllSessionsBtn").addEventListener("click", () => {
-      state.showAllSessions = !state.showAllSessions;
-      renderSessions();
-    });
-
     $("sessionStatusFilter").addEventListener("click", (ev) => {
       const btn = ev.target.closest("[data-sess-status]");
       if (!btn) return;
@@ -1205,52 +1192,33 @@
     });
 
     $("sessionList").addEventListener("click", (ev) => {
-      const copyBtn = ev.target.closest("[data-copy-id]");
-      if (copyBtn) {
-        ev.stopPropagation();
-        copyText(copyBtn.dataset.copyId, state.lang === "zh" ? "已复制会话 ID" : "Copied session ID");
-        return;
-      }
-      const peekBtn = ev.target.closest("[data-peek-id]");
-      if (peekBtn) {
-        ev.stopPropagation();
-        openPeek(peekBtn.dataset.peekHost, peekBtn.dataset.peekAdapter, peekBtn.dataset.peekId);
-        return;
-      }
-      const targetBtn = ev.target.closest("[data-target-id]");
-      if (targetBtn) {
-        ev.stopPropagation();
-        targetSessionInComposer(
-          targetBtn.dataset.targetHost,
-          targetBtn.dataset.targetAdapter,
-          targetBtn.dataset.targetId,
-          targetBtn.dataset.targetCwd
-        );
-        return;
-      }
-      const card = ev.target.closest("[data-card-id]");
-      if (card) {
-        const same = state.activePeek
-          && state.activePeek.session_id === card.dataset.cardId
-          && state.activePeek.host === card.dataset.cardHost;
-        if (same) {
-          closePeek();
-        } else {
-          openPeek(card.dataset.cardHost, card.dataset.cardAdapter, card.dataset.cardId);
-        }
-      }
+      const row = ev.target.closest("[data-session]");
+      if (row) openPeek(...JSON.parse(row.dataset.session));
     });
-
-    $("peekCloseBtn").addEventListener("click", closePeek);
+    $("sessionList").addEventListener("toggle", ev => {
+      const group = ev.target;
+      if (!group.dataset.group || !group.isConnected) return;
+      if (group.open) collapsed.delete(group.dataset.group);
+      else collapsed.add(group.dataset.group);
+    }, true);
+    $("newChatBtn").addEventListener("click", () => {
+      closePeek();
+      for (const id of ["dispatchPrompt","reviewQuestion","reviewDiff"]) $(id).value = "";
+      $(state.composerMode === "dispatch" ? "dispatchPrompt" : "reviewQuestion").focus();
+    });
+    $("nodeSummary").addEventListener("click", () => setView("nodes"));
     $("peekRefreshBtn").addEventListener("click", () => {
-      if (state.activePeek) {
-        openPeek(state.activePeek.host, state.activePeek.adapter, state.activePeek.session_id);
-      }
+      const s = state.activePeek;
+      if (s) openPeek(s.host, s.adapter, s.session_id);
     });
-    $("peekTargetBtn").addEventListener("click", () => {
-      if (state.activePeek) {
-        targetSessionInComposer(state.activePeek.host, state.activePeek.adapter, state.activePeek.session_id, state.activePeek.cwd);
-      }
+    $("chatStream").addEventListener("click", ev => {
+      const code = ev.target.closest("[data-copy-code]");
+      if (code) copyText(code.parentElement.querySelector("code").textContent);
+      const pick = ev.target.closest("[data-pick]");
+      if (!pick) return;
+      $(pick.dataset.pick).value = pick.dataset.value;
+      $(pick.dataset.pick).dispatchEvent(new Event("change"));
+      $(state.composerMode === "dispatch" ? "dispatchPrompt" : "reviewQuestion").focus();
     });
 
     // 派单台控制 / Composer controls
@@ -1260,41 +1228,39 @@
         syncComposerUi();
       });
     });
-    document.querySelectorAll("[data-policy-mode]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        state.policyMode = btn.dataset.policyMode;
+    for (const id of ["policyMode", "gpuPolicy"]) {
+      $(id).addEventListener("change", () => {
+        state[id] = $(id).value;
         syncComposerUi();
       });
-    });
-    document.querySelectorAll("[data-gpu-policy]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        state.gpuPolicy = btn.dataset.gpuPolicy;
-        syncComposerUi();
+    }
+
+    for (const id of ["dispatchHost", "dispatchAdapter", "dispatchCwd"]) {
+      $(id).addEventListener("change", () => {
+        if (id === "dispatchHost") $("dispatchCwd").value = "";
+        closePeek();
+        renderCwdChips();
+        renderChat();
       });
+    }
+    $("dispatchTargetSession").addEventListener("change", () => {
+      const target = $("dispatchTargetSession").value.trim();
+      if (target) openPeek($("dispatchHost").value, $("dispatchAdapter").value, target);
+      else closePeek();
     });
-
-    $("dispatchHost").addEventListener("change", () => {
-      $("dispatchCwd").value = "";
-      renderCwdChips();
-      renderContractPreview();
-    });
-    $("dispatchAdapter").addEventListener("change", renderContractPreview);
-    $("dispatchMinGpus").addEventListener("input", renderContractPreview);
-    $("dispatchTargetSession").addEventListener("input", syncComposerUi);
-    $("clearTargetSessionBtn").addEventListener("click", () => {
-      $("dispatchTargetSession").value = "";
-      syncComposerUi();
-    });
-
-    $("cwdChips").addEventListener("click", (ev) => {
-      const chip = ev.target.closest("[data-fill-cwd]");
-      if (chip) $("dispatchCwd").value = chip.dataset.fillCwd;
-    });
+    $("clearTargetSessionBtn").addEventListener("click", closePeek);
+    for (const id of ["dispatchPrompt", "reviewQuestion", "reviewDiff"]) {
+      $(id).addEventListener("input", () => {
+        $(id).style.height = "auto";
+        $(id).style.height = Math.min($(id).scrollHeight + 2, 140) + "px";
+      });
+    }
 
     // 提交派单、复核或预检 / Submit dispatch, cross-review, or dry-run
     async function submitDispatch(dryRun) {
       const submitBtn = $("dispatchSubmitBtn");
       const dryBtn = $("dispatchDryRunBtn");
+      if (submitBtn.disabled || !$("dispatchForm").reportValidity()) return;
       const host = $("dispatchHost").value;
       const adapter = $("dispatchAdapter").value;
       const cwd = $("dispatchCwd").value.trim();
@@ -1304,7 +1270,7 @@
       const policy = {
         mode: state.composerMode === "cross_review" ? "read_only" : state.policyMode,
         gpu_policy: state.composerMode === "cross_review" ? "forbid" : state.gpuPolicy,
-        min_free_gpus: state.gpuPolicy === "require_free" ? Math.max(1, Number($("dispatchMinGpus").value) || 1) : 0,
+        min_free_gpus: state.composerMode !== "cross_review" && state.gpuPolicy === "require_free" ? Math.max(1, Number($("dispatchMinGpus").value) || 1) : 0,
         timeout_sec: Math.max(10, Number($("dispatchTimeout").value) || 180),
       };
       if (repoScope) policy.repo_scope = repoScope;
@@ -1329,24 +1295,42 @@
         }
       }
 
+      const origin = chat;
+      const prompt = payload.prompt || [payload.question, payload.diff].filter(Boolean).join("\n");
+      if (!targetSession && !dryRun) {
+        const history = origin.exchanges.filter(x => x.record?.status === "completed" && !x.dryRun)
+          .map(x => ({user: x.prompt, assistant: x.record.output}));
+        if (history.length) {
+          const field = payload.prompt ? "prompt" : "question";
+          payload[field] = `Previous conversation:\n${JSON.stringify(history)}\n\n${payload[field] || ""}`;
+        }
+      }
+      const exchange = { prompt, adapter, dryRun, started: Date.now() };
+      origin.exchanges.push(exchange);
+      const input = payload.prompt ? $("dispatchPrompt") : $("reviewQuestion");
+      if (!dryRun) {
+        input.value = "";
+        input.style.height = "";
+        if (payload.diff !== undefined) $("reviewDiff").value = "";
+      }
+      renderChat();
+      bottom();
       submitBtn.disabled = true;
       dryBtn.disabled = true;
       try {
-        const record = await api(endpoint, { method: "POST", body: payload });
-        renderReceipt(record);
-        if (!record.dry_run) {
-          state.overview.recent_dispatches = [record, ...(state.overview.recent_dispatches || [])];
-          renderLedger();
-          showToast(record.status === "rejected"
-            ? (state.lang === "zh" ? "策略已拦截" : "Blocked by policy")
-            : (state.lang === "zh" ? `状态：${record.status}` : `Status: ${record.status}`));
-        } else {
-          showToast(record.allowed
-            ? (state.lang === "zh" ? "预检通过" : "Dry run passed")
-            : (state.lang === "zh" ? "预检未通过" : "Dry run blocked"));
+        exchange.record = await api(endpoint, { method: "POST", body: payload });
+        if (chat === origin) { renderChat(); bottom(); }
+        if (!dryRun) {
+          await refreshOverview(true);
+          const id = targetSession || exchange.record.metadata?.thread_id;
+          if (id && chat === origin) {
+            sessionChats.set(sessionKey({host, adapter, session_id:id}), origin);
+            await openPeek(host, adapter, id);
+          }
         }
       } catch (err) {
-        showToast(err.message);
+        exchange.record = {host, adapter, cwd, policy, status: "failed", error: {detail:err.message}};
+        if (chat === origin) { renderChat(); bottom(); }
       } finally {
         submitBtn.disabled = false;
         dryBtn.disabled = false;
@@ -1428,8 +1412,13 @@
       const editing = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
       if (ev.key === "/" && !editing && state.view === "deck") {
         ev.preventDefault();
+        if (matchMedia("(max-width:759px)").matches) toggleMobileRail(true);
         $("sessionSearchInput").focus();
-      } else if (ev.key === "Escape" && state.activePeek && !$("peekDrawer").hidden) {
+      } else if (ev.key === "Escape" && document.querySelector(".action-menu[open],.advanced[open]")) {
+        document.querySelectorAll(".action-menu[open],.advanced[open]").forEach(el => el.open = false);
+      } else if (ev.key === "Escape" && !$("railBackdrop").hidden) {
+        toggleMobileRail(false);
+      } else if (ev.key === "Escape" && state.view === "deck" && state.activePeek) {
         closePeek();
       }
     });
@@ -1537,19 +1526,17 @@
         trackButton.disabled = false;
       }
     });
-    for (const id of ["peekChatBtn", "receiptChatBtn"]) {
-      $(id).addEventListener("click", async () => {
-        try { await bridge.sendMessage($(id).dataset.summary); }
-        catch (err) { showToast(err.message); }
-      });
-    }
+    $("peekChatBtn").addEventListener("click", async () => {
+      try { await bridge.sendMessage($("peekChatBtn").dataset.summary); }
+      catch (err) { showToast(err.message); }
+    });
     window.addEventListener("polyphonia:host-context", ({ detail }) => {
       if (detail.theme) {
         state.theme = detail.theme;
-        $("themeBtn").hidden = true;
+        state.hostTheme = detail.theme;
         applyTheme();
       }
-      for (const id of ["peekChatBtn", "peekTrackBtn", "receiptChatBtn"]) setChatSummary(id, $(id).dataset.summary || "");
+      for (const id of ["peekChatBtn", "peekTrackBtn"]) setChatSummary(id, $(id).dataset.summary || "");
     });
   }
 
