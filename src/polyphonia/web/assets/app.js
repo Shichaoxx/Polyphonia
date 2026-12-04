@@ -1378,6 +1378,15 @@
 
   // 绑定所有交互事件 / Wire UI event handlers
   function bindEvents() {
+    document.addEventListener("pointermove", (ev) => {
+      if (ev.pointerType === "touch") return;
+      const surface = ev.target.closest?.(".session-row, #dispatchForm, .card, .opt-menu, .new-chat, .node-summary");
+      if (!surface) return;
+      const { left, top } = surface.getBoundingClientRect();
+      surface.style.setProperty("--mx", `${ev.clientX - left}px`);
+      surface.style.setProperty("--my", `${ev.clientY - top}px`);
+    }, { passive: true });
+
     document.querySelectorAll(".nav-tab").forEach((btn) => {
       btn.addEventListener("click", () => setView(btn.dataset.view));
     });
