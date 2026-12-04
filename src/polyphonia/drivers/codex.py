@@ -21,7 +21,8 @@ home = (pathlib.Path.home() / ".codex").resolve()
 database = home / "state_5.sqlite"
 index_file = home / "session_index.jsonl"
 session_dirs = [home / "sessions", home / "archived_sessions"]
-event_types = {"user_message", "agent_message", "task_started", "task_complete", "turn_aborted"}
+user_wrappers = ("<environment_context>", "<permissions instructions>", "<collaboration_mode>",
+                 "<user_instructions>", "<AGENTS.md>", "<turn_aborted>")
 
 def timestamp(value):
     if isinstance(value, (int, float)):
@@ -220,8 +221,33 @@ def session_info(session_id, row, names):
         "rollout_path": str(path) if path else None, "metadata": metadata,
     }
 
+def conversation_turn(event_type, data):
+    kind = data.get("type")
+    if event_type == "event_msg" and kind in ("user_message", "agent_message"):
+        body = data.get("message") or data.get("last_agent_message") or data.get("reason")
+    elif event_type == "response_item" and kind == "message":
+        role = data.get("role")
+        content = data.get("content")
+        if role not in ("user", "assistant") or not isinstance(content, list):
+            return None
+        kind = "user_message" if role == "user" else "agent_message"
+        text_type = "input_text" if role == "user" else "output_text"
+        body = "\n".join(
+            item["text"] for item in content
+            if isinstance(item, dict) and item.get("type") in (text_type, "text")
+            and isinstance(item.get("text"), str) and item["text"].strip()
+        )
+    else:
+        return None
+    if not isinstance(body, str) or not body.strip():
+        return None
+    if kind == "user_message" and body.lstrip().startswith(user_wrappers):
+        return None
+    return kind, body
+
 def recent_events(path, limit, after=None, terminal_only=False):
     events = []
+    previous_turn = None
     if path is None or limit == 0:
         return events
     for line in newest_lines(path):
@@ -232,18 +258,19 @@ def recent_events(path, limit, after=None, terminal_only=False):
         if after is not None and stamp is not None and stamp <= after:
             break
         data = row.get("payload")
-        if row.get("type") != "event_msg" or not isinstance(data, dict):
+        if not isinstance(data, dict) or (after is not None and stamp is None):
             continue
-        kind = data.get("type")
-        if kind not in event_types or (after is not None and stamp is None):
-            continue
-        if terminal_only and kind not in ("task_complete", "turn_aborted"):
-            continue
-        body = data.get("message") or data.get("last_agent_message") or data.get("reason") or ""
-        if not terminal_only and (kind not in ("user_message", "agent_message")
-                                  or not isinstance(body, str) or not body.strip()):
-            continue
-        body = str(body)
+        if terminal_only:
+            kind = data.get("type")
+            if row.get("type") != "event_msg" or kind not in ("task_complete", "turn_aborted"):
+                continue
+            body = str(data.get("message") or data.get("last_agent_message") or data.get("reason") or "")
+        else:
+            turn = conversation_turn(row.get("type"), data)
+            if turn is None or turn == previous_turn:
+                continue
+            previous_turn = turn
+            kind, body = turn
         event = {
             "type": kind, "timestamp": row.get("timestamp"), "turn_id": data.get("turn_id"),
             "message": body if len(body) <= 4000 else body[:3999] + "…",

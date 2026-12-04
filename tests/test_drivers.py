@@ -74,6 +74,14 @@ class CodexTests(unittest.TestCase):
                     "payload": {"type": kind, "message": message, "turn_id": "turn-1"},
                 }) + "\n")
 
+    def append_response(self, timestamp, role, *parts):
+        content = [{"type": kind, "text": text} for kind, text in parts]
+        with self.rollout.open("a", encoding="utf-8") as stream:
+            stream.write(json.dumps({
+                "timestamp": timestamp, "type": "response_item",
+                "payload": {"type": "message", "role": role, "content": content},
+            }) + "\n")
+
     def test_session_discovery_uses_read_only_dynamic_schema(self):
         with (self.codex / "session_index.jsonl").open("a") as index:
             index.write('{"id":"archived","thread_name":"Stale index entry"}\n')
@@ -124,6 +132,32 @@ class CodexTests(unittest.TestCase):
                            (5, "agent_message", "  "), (6, "turn_aborted", "interrupted"))
         turns = self.driver.peek(self.transport, "node", "thread-1", tail=2)["turns"]
         self.assertEqual([turn["message"] for turn in turns], ["Question", "Answer"])
+
+    def test_peek_reads_response_messages_and_skips_injected_content(self):
+        for role in ("system", "developer"):
+            self.append_response(1, role, ("input_text", "Instructions"))
+        for prefix in ("<environment_context>", "<permissions instructions>", "<collaboration_mode>",
+                       "<user_instructions>", "<AGENTS.md>", "<turn_aborted>"):
+            self.append_response(2, "user", ("input_text", "  " + prefix + "\nInjected content"))
+        self.append_response(3, "user", ("input_text", "Explain <environment_context>"))
+        self.append_response(4, "assistant", ("output_text", "First"), ("output_text", " "),
+                             ("input_text", "Ignore"), ("text", "Second"))
+        self.append_response(5, "assistant", ("output_text", "\n"))
+        turns = self.driver.peek(self.transport, "node", "thread-1", tail=20)["turns"]
+        self.assertEqual([(t["type"], t["message"], t["timestamp"]) for t in turns], [
+            ("user_message", "Explain <environment_context>", 3), ("agent_message", "First\nSecond", 4),
+        ])
+
+    def test_peek_deduplicates_mixed_formats_before_tail_limit(self):
+        self.append_response(1, "user", ("input_text", "Hello"))
+        self.append_events((2, "user_message", "Hello"), (3, "agent_message", "Hello"),
+                           (4, "task_complete", "Hello"))
+        self.append_response(5, "assistant", ("output_text", "Hello"))
+        self.append_events((6, "user_message", "Hello"))
+        turns = self.driver.peek(self.transport, "node", "thread-1", tail=3)["turns"]
+        self.assertEqual([(t["type"], t["message"]) for t in turns], [
+            ("user_message", "Hello"), ("agent_message", "Hello"), ("user_message", "Hello"),
+        ])
 
     def test_probe_uses_boolean_auth_existence_only(self):
         (self.codex / "auth.json").touch()
