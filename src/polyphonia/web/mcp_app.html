@@ -24,9 +24,12 @@
   --ink-muted: #616c80;
   --border: rgba(15, 23, 42, 0.08);
   --border-strong: rgba(15, 23, 42, 0.18);
-  --accent: #4e50a9;
-  --accent-hover: #383f8c;
-  --accent-soft: rgba(99, 102, 241, 0.10);
+  --accent: #ea580c;
+  --accent-hover: #9a3412;
+  --accent-soft: rgba(234, 88, 12, 0.10);
+  --accent-glow: rgba(234, 88, 12, 0.22);
+  --primary-fill: #c2410c;
+  --primary-ink: #fff;
   --sage: #127353;
   --mineral: #375c9a;
   --ochre: #926010;
@@ -57,9 +60,12 @@ html[data-theme="dark"] {
   --ink-muted: #949caf;
   --border: rgba(255, 255, 255, 0.08);
   --border-strong: rgba(255, 255, 255, 0.16);
-  --accent: #b2b5ff;
-  --accent-hover: #cdd0ff;
-  --accent-soft: rgba(142, 145, 255, 0.13);
+  --accent: #fb923c;
+  --accent-hover: #fdba74;
+  --accent-soft: rgba(251, 146, 60, 0.13);
+  --accent-glow: rgba(251, 146, 60, 0.22);
+  --primary-fill: #f97316;
+  --primary-ink: #110a04;
   --sage: #6fd5ae;
   --mineral: #92bcff;
   --ochre: #e4b26b;
@@ -297,9 +303,9 @@ button { cursor: pointer; }
 
 .primary-btn {
   padding: 8px 18px;
-  background: var(--accent);
-  border: 1px solid var(--accent);
-  color: #FFFFFF;
+  background: var(--primary-fill);
+  border: 1px solid var(--primary-fill);
+  color: var(--primary-ink);
 }
 
 .primary-btn:hover {
@@ -950,7 +956,7 @@ button { cursor: pointer; }
 .segmented.small .seg-btn { padding: 5px 10px; font-size: 12px; }
 
 .seg-btn.is-active {
-  background: var(--bg-elevated);
+  background: var(--accent-soft);
   color: var(--ink);
   box-shadow: var(--shadow-sm);
 }
@@ -1315,7 +1321,7 @@ html.is-mcp-app:not([data-theme-override]) {
 .brand-title { font-family:var(--font-sans); letter-spacing:-.045em; }
 .brand-mark { background:var(--ink); border:0; width:29px; height:29px; }
 .brand-mark path { stroke:var(--bg); }
-.topbar .nav-tab.is-active { color:var(--ink); background:var(--bg-elevated); box-shadow:var(--specular), var(--shadow-sm); }
+.topbar .nav-tab.is-active { color:var(--ink); background:var(--accent-soft); box-shadow:var(--specular), var(--shadow-sm); }
 .action-menu, .mobile-rail-btn { display:none; }
 .topbar-actions .loopback-pill, .topbar-actions #autoRefreshBtn { display:inline-flex; }
 #viewDeck {
@@ -1335,8 +1341,8 @@ body:has(#viewDeck:not([hidden])) #viewDeck { flex:1; }
   font-weight:600;
 }
 .new-chat:hover {
-  border-color:color-mix(in srgb, var(--sage) 36%, var(--border));
-  box-shadow:var(--specular), 0 2px 14px var(--accent-soft);
+  border-color:color-mix(in srgb, var(--accent) 36%, var(--border));
+  box-shadow:var(--specular), 0 2px 14px var(--accent-glow);
 }
 .new-chat { width:100%; border-radius:9px; padding:9px; }
 .node-summary { display:block; margin:8px auto 18px; color:var(--ink-secondary); font:12px var(--font-mono); border:0; background:transparent; }
@@ -1417,8 +1423,8 @@ summary { cursor:pointer; }
 .code-block pre { text-align:left; }
 .composer-dock { padding:8px clamp(10px,3vw,44px) 15px; max-height:55dvh; overflow:auto; }
 #dispatchForm { max-width:780px; margin:0 auto; padding:12px; gap:8px; border:1px solid var(--border-strong); border-radius:18px; background:var(--bg-glass); box-shadow:var(--specular), var(--shadow-md); backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px); }
-#dispatchForm:focus-within { border-color:color-mix(in srgb, var(--accent) 50%, transparent); box-shadow:var(--specular), 0 0 0 3px var(--accent-soft), var(--shadow-md); }
-.routing { display:grid; grid-template-columns:1fr .9fr 1.4fr; gap:5px; }
+#dispatchForm:focus-within { border-color:color-mix(in srgb, var(--accent) 50%, transparent); box-shadow:var(--specular), 0 0 0 3px var(--accent-glow), var(--shadow-md); }
+.routing { display:grid; grid-template-columns:.95fr 1fr 1.35fr; gap:5px; }
 .routing .field { min-width:0; }
 .routing .field-label, #standardPromptGroup .field-label { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
 .routing :is(input,select) { width:100%; min-width:0; height:28px; padding:0 10px; font-size:12px; line-height:26px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; background:var(--bg-subtle); border:1px solid transparent; border-radius:999px; }
@@ -1472,7 +1478,7 @@ summary { cursor:pointer; }
 .composer-dock .composer-actions { display:flex; gap:5px; }
 
 body {
-  background-image:radial-gradient(ellipse 65% 40% at 50% -10%, rgba(99, 102, 241, 0.09), transparent 70%);
+  background-image:radial-gradient(ellipse 65% 40% at 50% -10%, rgba(249, 115, 22, 0.09), transparent 70%);
   background-attachment:fixed;
 }
 .topbar, .rail-section, .card, .kpi-bar, .modal-card {
@@ -1487,7 +1493,6 @@ body {
 .topbar .nav-tab, .composer-tools :is(.segmented, .seg-btn, .policy-pill, summary, .ghost-btn) {
   border-radius:999px;
 }
-.primary-btn { color:var(--bg); }
 #dispatchSubmitBtn { border-radius:999px; padding:6px 12px; font-weight:650; }
 .routing :is(input, select):hover, .advanced summary:hover { background-color:var(--bg-elevated); }
 .policy-pill select { background-color:transparent; }
@@ -1555,7 +1560,7 @@ select option { background:var(--bg-inset); color:var(--ink); }
   box-shadow:var(--specular), var(--shadow-sm);
 }
 .signal i {
-  width:4px; background:linear-gradient(to bottom, var(--mineral), var(--accent));
+  width:4px; background:linear-gradient(to bottom, var(--accent-hover), var(--accent));
   box-shadow:0 1px 5px var(--accent-soft);
 }
 .routing :is(input,select):focus-visible { border-color:var(--accent); }
@@ -1604,7 +1609,6 @@ select option { background:var(--bg-inset); color:var(--ink); }
 .opt-trigger[aria-expanded="true"] svg:last-child { transform: rotate(180deg); }
 .composer-tools .policy-pill:has(.opt-picker) { border: 0; padding: 0; background: transparent; box-shadow: none; gap: 5px; }
 .opt-menu {
-  --opt-active: rgba(99, 102, 241, .09);
   --opt-slide: -6px;
   position: fixed;
   z-index: 100;
@@ -1625,7 +1629,6 @@ select option { background:var(--bg-inset); color:var(--ink); }
 }
 .opt-menu[data-direction="up"] { --opt-slide: 6px; transform-origin: bottom left; }
 html[data-theme="dark"] .opt-menu {
-  --opt-active: rgba(255, 255, 255, .07);
   background: rgba(17, 19, 27, .94);
   box-shadow: var(--specular), 0 18px 42px rgba(0, 0, 0, .45);
 }
@@ -1637,7 +1640,7 @@ html[data-theme="dark"] .opt-menu {
   text-transform: uppercase;
 }
 .opt-item { padding: 7px 10px; border-radius: 9px; }
-.opt-item[aria-selected="true"], .opt-item:hover { background: var(--opt-active); }
+.opt-item[aria-selected="true"], .opt-item:hover { background: var(--accent-soft); }
 .opt-item.is-active { box-shadow: inset 0 0 0 1px var(--border-strong); }
 .opt-item[aria-disabled="true"] { opacity: .5; cursor: default; }
 .opt-item svg:last-child { color: var(--accent); }
@@ -1769,12 +1772,12 @@ html[data-theme="dark"] .opt-menu {
         <form class="composer-form" id="dispatchForm">
           <div class="routing">
             <label class="field">
-              <span class="field-label" data-i18n="lblHost">主机</span>
-              <select class="field-select" id="dispatchHost" data-opt-picker="host" required></select>
-            </label>
-            <label class="field">
               <span class="field-label" data-i18n="lblAdapter">适配器</span>
               <select class="field-select" id="dispatchAdapter" data-opt-picker="adapter" required></select>
+            </label>
+            <label class="field">
+              <span class="field-label" data-i18n="lblHost">主机</span>
+              <select class="field-select" id="dispatchHost" data-opt-picker="host" required></select>
             </label>
             <label class="field">
               <span class="field-label" data-i18n="lblCwd">工作目录</span>
@@ -3154,8 +3157,8 @@ container holding the app. Specify either width or maxWidth, and either height o
         `<button type="button" data-pick="${key}" data-value="${esc(value)}" aria-pressed="${value === current}" title="${esc(value)}">${key === "dispatchAdapter" ? soulHeart(value) : ""}${esc(name)}</button>`).join("") || "—"}</div></div>`;
       $("welcome").innerHTML = `<div class="signal" aria-hidden="true">${[14,28,42,22,34,16].map(n => `<i style="height:${n}px"></i>`).join("")}</div>
         <h2>${esc(t("welcome"))}</h2>` +
-        picks("dispatchHost", t("lblHost"), state.overview.hosts.filter(h => h.enabled).map(h => [h.name,h.label || h.name]),host) +
         picks("dispatchAdapter", t("lblAdapter"), state.overview.adapters.filter(a => a.enabled).map(a => [a.name,a.label || a.name]),adapter) +
+        picks("dispatchHost", t("lblHost"), state.overview.hosts.filter(h => h.enabled).map(h => [h.name,h.label || h.name]),host) +
         picks("dispatchCwd", t("lblCwd"), (h?.allowed_repos || []).map(r => [r,repoLabel(r)]),cwd);
     }
     $("peekTurns").innerHTML = chat.turns.map(turn => {

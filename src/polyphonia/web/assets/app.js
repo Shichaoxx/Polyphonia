@@ -956,8 +956,8 @@
         `<button type="button" data-pick="${key}" data-value="${esc(value)}" aria-pressed="${value === current}" title="${esc(value)}">${key === "dispatchAdapter" ? soulHeart(value) : ""}${esc(name)}</button>`).join("") || "—"}</div></div>`;
       $("welcome").innerHTML = `<div class="signal" aria-hidden="true">${[14,28,42,22,34,16].map(n => `<i style="height:${n}px"></i>`).join("")}</div>
         <h2>${esc(t("welcome"))}</h2>` +
-        picks("dispatchHost", t("lblHost"), state.overview.hosts.filter(h => h.enabled).map(h => [h.name,h.label || h.name]),host) +
         picks("dispatchAdapter", t("lblAdapter"), state.overview.adapters.filter(a => a.enabled).map(a => [a.name,a.label || a.name]),adapter) +
+        picks("dispatchHost", t("lblHost"), state.overview.hosts.filter(h => h.enabled).map(h => [h.name,h.label || h.name]),host) +
         picks("dispatchCwd", t("lblCwd"), (h?.allowed_repos || []).map(r => [r,repoLabel(r)]),cwd);
     }
     $("peekTurns").innerHTML = chat.turns.map(turn => {
