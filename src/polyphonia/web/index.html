@@ -12,7 +12,7 @@
   <header class="topbar" id="topbar">
     <div class="topbar-inner">
       <div class="brand">
-        <button class="icon-btn mobile-rail-btn" aria-controls="railPanel" aria-expanded="false" id="mobileRailBtn" type="button" aria-label="Toggle sidebar">
+        <button class="icon-btn mobile-rail-btn" aria-controls="railPanel" aria-expanded="false" id="mobileRailBtn" hidden type="button" aria-label="Toggle sidebar">
           <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
             <path d="M2.5 4.5H15.5M2.5 9H15.5M2.5 13.5H11" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
           </svg>
@@ -64,8 +64,6 @@
     </div>
   </header>
 
-  <div class="rail-backdrop" id="railBackdrop" hidden></div>
-
   <!-- 断连提示条 / Disconnected banner -->
   <div class="offline-banner" id="offlineBanner" hidden>
     <span data-i18n="offlineMsg">本地服务未响应，请确认 polyphonia ui 正在运行。</span>
@@ -84,16 +82,16 @@
           <button class="seg-btn" type="button" data-sess-status="running" data-i18n="stRunning">运行中</button>
           <button class="seg-btn" type="button" data-sess-status="idle" data-i18n="stIdle">空闲</button>
         </div>
-        <details class="tree-filters">
-          <summary data-i18n="filter">筛选</summary>
+        <div class="tree-filters">
           <select id="sessionHostFilter" aria-label="Filter by host"></select>
           <select id="sessionAdapterFilter" aria-label="Filter by adapter"></select>
-        </details>
+        </div>
       </div>
       <div id="sessionList"></div>
     </aside>
     <section class="cockpit-chat">
       <header class="chat-header">
+        <button class="subtle-btn" id="chatBackBtn" type="button" aria-controls="railPanel" data-i18n="backSessions">← 会话</button>
         <div>
           <h1 id="peekTitle"></h1>
           <div id="peekMeta"></div>

@@ -5,7 +5,7 @@
   // 双语词典（简洁工具化用语，默认中文）/ Bilingual UI dictionary (concise tool copy)
   const I18N = {
     zh: {
-      navDeck: "对话", navNodes: "节点", newChat: "新建会话", advanced: "高级", filter: "筛选", clearTarget: "清除目标", newSession: "新建外部 Agent 会话", welcome: "选择 Agent，开始对话", you: "你",
+      navDeck: "对话", navNodes: "节点", newChat: "新建会话", advanced: "高级", backSessions: "← 会话", clearTarget: "清除目标", newSession: "新建外部 Agent 会话", welcome: "选择 Agent，开始对话", you: "你",
       navLedger: "记录",
       navConnect: "接入",
       btnRefresh: "刷新",
@@ -118,7 +118,7 @@
       },
     },
     en: {
-      navDeck: "Chat", navNodes: "Nodes", newChat: "New chat", advanced: "Advanced", filter: "Filters", clearTarget: "Clear target", newSession: "New Agent Session", welcome: "Choose an agent to begin", you: "You",
+      navDeck: "Chat", navNodes: "Nodes", newChat: "New chat", advanced: "Advanced", backSessions: "← Sessions", clearTarget: "Clear target", newSession: "New Agent Session", welcome: "Choose an agent to begin", you: "You",
       navLedger: "History",
       navConnect: "Connect",
       btnRefresh: "Refresh",
@@ -458,8 +458,6 @@
 
   function setView(view) {
     state.view = view;
-    toggleMobileRail(false);
-    $("mobileRailBtn").hidden = view !== "deck";
     $("viewNodes").hidden = view !== "nodes";
     $("viewDeck").hidden = view !== "deck";
     $("viewLedger").hidden = view !== "ledger";
@@ -1034,7 +1032,6 @@
     chat.error = "";
     setChatSummary("peekChatBtn", "");
     setChatSummary("peekTrackBtn", "");
-    if (!background) toggleMobileRail(false);
     renderSessions();
     renderChat();
     try {
@@ -1072,19 +1069,14 @@
     $("dispatchTargetSession").value = "";
     setChatSummary("peekChatBtn", "");
     setChatSummary("peekTrackBtn", "");
-    toggleMobileRail(false);
     renderSessions();
     renderChat();
   }
 
-  // 移动端抽屉开关 / Mobile rail drawer
-  function toggleMobileRail(open) {
-    const rail = $("railPanel");
-    const backdrop = $("railBackdrop");
-    const next = open !== undefined ? open : !rail.classList.contains("is-open");
-    rail.classList.toggle("is-open", next);
-    backdrop.hidden = !next;
-    $("mobileRailBtn").setAttribute("aria-expanded", String(next));
+  function showSessionList() {
+    $("viewDeck").classList.remove("is-narrow-chat");
+    const selected = $("sessionList").querySelector('[aria-pressed="true"]');
+    (selected || $("newChatBtn")).focus();
   }
 
   // 绑定所有交互事件 / Wire UI event handlers
@@ -1129,8 +1121,7 @@
       applyTheme();
     });
 
-    $("mobileRailBtn").addEventListener("click", () => toggleMobileRail());
-    $("railBackdrop").addEventListener("click", () => toggleMobileRail(false));
+    $("chatBackBtn").addEventListener("click", showSessionList);
 
     // 主机栏事件委托 / Host rail event delegation
     $("hostList").addEventListener("click", async (ev) => {
@@ -1149,7 +1140,6 @@
         renderHosts();
         renderSessions();
         renderChat();
-        toggleMobileRail(false);
         return;
       }
 
@@ -1246,7 +1236,10 @@
 
     $("sessionList").addEventListener("click", (ev) => {
       const row = ev.target.closest("[data-session]");
-      if (row) openPeek(...JSON.parse(row.dataset.session));
+      if (!row) return;
+      $("viewDeck").classList.add("is-narrow-chat");
+      openPeek(...JSON.parse(row.dataset.session));
+      if (matchMedia("(width < 760px)").matches) $("chatBackBtn").focus();
     });
     $("sessionList").addEventListener("toggle", ev => {
       const group = ev.target;
@@ -1263,6 +1256,7 @@
       else collapsed.add(group.dataset.group);
     }, true);
     $("newChatBtn").addEventListener("click", () => {
+      $("viewDeck").classList.add("is-narrow-chat");
       closePeek();
       for (const id of ["dispatchPrompt","reviewQuestion","reviewDiff"]) $(id).value = "";
       $(state.composerMode === "dispatch" ? "dispatchPrompt" : "reviewQuestion").focus();
@@ -1473,12 +1467,12 @@
       const editing = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
       if (ev.key === "/" && !editing && state.view === "deck") {
         ev.preventDefault();
-        if (matchMedia("(max-width:759px)").matches) toggleMobileRail(true);
+        if (matchMedia("(width < 760px)").matches) $("viewDeck").classList.remove("is-narrow-chat");
         $("sessionSearchInput").focus();
       } else if (ev.key === "Escape" && document.querySelector(".action-menu[open],.advanced[open]")) {
         document.querySelectorAll(".action-menu[open],.advanced[open]").forEach(el => el.open = false);
-      } else if (ev.key === "Escape" && !$("railBackdrop").hidden) {
-        toggleMobileRail(false);
+      } else if (ev.key === "Escape" && state.view === "deck" && matchMedia("(width < 760px)").matches && $("viewDeck").classList.contains("is-narrow-chat")) {
+        showSessionList();
       } else if (ev.key === "Escape" && state.view === "deck" && state.activePeek) {
         closePeek();
       }
