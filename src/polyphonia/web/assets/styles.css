@@ -1388,6 +1388,7 @@ summary { cursor:pointer; }
 #sessionList summary small { margin-left:auto; color:var(--ink-muted); font:11px var(--font-mono); }
 #sessionList details details { margin-left:8px; padding-left:9px; border-left:1px solid var(--border); }
 #sessionList details details summary { font:12px var(--font-mono); color:var(--ink-secondary); }
+#sessionList .subagents > summary { padding-block:3px; font:11px var(--font-sans); color:var(--ink-muted); }
 .session-row {
   width:100%; display:grid; grid-template-columns:8px minmax(0,1fr); align-items:center;
   gap:3px 8px; padding:8px; margin:2px 0; text-align:left; border-radius:7px;

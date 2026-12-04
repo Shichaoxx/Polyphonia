@@ -229,7 +229,16 @@ class PolyphoniaHub:
                 for batch in pool.map(collect_for_host, hosts):
                     sessions.extend(batch)
         sessions.sort(key=lambda item: item.get("updated_at") or "", reverse=True)
-        return sessions[:limit]
+        parents, children = [], []
+        for session in sessions:
+            metadata = session.get("metadata") or {}
+            if metadata.get("is_subagent") or metadata.get("parent_session_id"):
+                children.append(session)
+            elif len(parents) < limit:
+                parents.append(session)
+        selected = {(s["host"], s["adapter"], s["session_id"]) for s in parents}
+        children.sort(key=lambda s: (s["host"], s["adapter"], s["metadata"].get("parent_session_id")) not in selected)
+        return parents + children[:limit]
 
     def peek_session(self, host, adapter, session_id, tail=6):
         count(tail, "tail")

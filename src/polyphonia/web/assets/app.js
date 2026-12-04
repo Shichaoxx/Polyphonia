@@ -648,32 +648,60 @@
   const sessionKey = s => JSON.stringify([s.host, s.adapter, s.session_id]);
   const repoLabel = cwd => (cwd || "").split("/").filter(Boolean).pop() || cwd || "—";
   const collapsed = new Set();
+  const expandedSubagents = new Set();
 
   function renderSessions() {
     const groups = new Map();
     const query = state.sessionSearch.trim().toLowerCase();
+    const visible = new Map();
     for (const s of state.overview.sessions) {
       const host = state.overview.hosts.find(h => h.name === s.host);
       if ((state.sessionHostFilter && state.sessionHostFilter !== s.host) ||
           (state.sessionAdapterFilter && state.sessionAdapterFilter !== s.adapter) ||
           (state.sessionStatusFilter && state.sessionStatusFilter !== s.status) ||
-          ![s.title, s.cwd, s.host, host?.label, s.adapter, s.session_id].join(" ").toLowerCase().includes(query)) continue;
+          ![s.title, s.metadata?.agent_nickname, s.cwd, s.host, host?.label, s.adapter, s.session_id].join(" ").toLowerCase().includes(query)) continue;
+      visible.set(sessionKey(s), s);
+    }
+    const children = new Map();
+    for (const s of visible.values()) {
+      const parentId = s.metadata?.parent_session_id;
+      const parentKey = sessionKey({...s, session_id: parentId});
+      if (parentId && visible.has(parentKey)) {
+        if (!children.has(parentKey)) children.set(parentKey, []);
+        children.get(parentKey).push(s);
+        continue;
+      }
       if (!groups.has(s.host)) groups.set(s.host, new Map());
       const dirs = groups.get(s.host);
-      if (!dirs.has(s.cwd)) dirs.set(s.cwd, []);
-      dirs.get(s.cwd).push(s);
+      if (!dirs.has(s.cwd)) dirs.set(s.cwd, {roots: [], orphans: []});
+      const project = dirs.get(s.cwd);
+      (parentId || s.metadata?.is_subagent ? project.orphans : project.roots).push(s);
     }
     function group(key, label, body, count) {
       return `<details data-group="${esc(key)}" ${query || !collapsed.has(key) ? "open" : ""}><summary title="${esc(label)}"><span>${esc(label)}</span><small>${count}</small></summary>${body}</details>`;
     }
-    function row(s) {
+    function disclosure(key, sessions, orphan = false) {
+      if (!sessions?.length) return "";
+      const count = sessions.length;
+      const label = orphan ? (state.lang === "zh" ? "其他子 Agent" : "Other subagents") :
+        (state.lang === "zh" ? `${count} 个子 Agent` : `${count} subagent${count === 1 ? "" : "s"}`);
+      const open = expandedSubagents.has(key) || query;
+      return `<details class="subagents" data-subagents="${esc(key)}" ${open ? "open" : ""}>
+        <summary><span>${esc(label)}</span>${orphan ? `<small>${count}</small>` : ""}</summary>
+        ${sessions.map(s => row(s, true)).join("")}</details>`;
+    }
+    function row(s, child = false) {
       const selected = state.activePeek && sessionKey(state.activePeek) === sessionKey(s);
       return `<button class="session-row" aria-pressed="${!!selected}" data-session="${esc(sessionKey(s))}" style="--agent:${color(s.adapter)}">
-        <i class="agent-dot ${s.status === "running" ? "running" : ""}"></i><strong>${esc(s.title || s.session_id)}</strong>
-        <span class="row-meta"><span>${esc(s.adapter)}</span><time>${esc(formatRelative(s.updated_at))}</time></span></button>`;
+        <i class="agent-dot ${s.status === "running" ? "running" : ""}"></i><strong>${child ? "↳ " : ""}${esc((child && s.metadata?.agent_nickname) || s.title || s.session_id)}</strong>
+        <span class="row-meta"><span>${esc(s.adapter)}</span><time>${esc(formatRelative(s.updated_at))}</time></span></button>` + disclosure(sessionKey(s), children.get(sessionKey(s)));
     }
     $("sessionList").innerHTML = Array.from(groups, ([host, dirs]) => {
-      const projects = Array.from(dirs, ([cwd, sessions]) => group(JSON.stringify([host,cwd]), repoLabel(cwd), sessions.map(row).join(""), sessions.length));
+      const projects = Array.from(dirs, ([cwd, {roots, orphans}]) => {
+        const key = JSON.stringify([host, cwd]);
+        const body = roots.map(s => row(s)).join("") + disclosure(key, orphans, true);
+        return group(key, repoLabel(cwd), body, roots.length + orphans.length);
+      });
       return group(JSON.stringify([host]), state.overview.hosts.find(h => h.name === host)?.label || host, projects.join(""), dirs.size);
     }).join("") || `<div class="empty-hint">${esc(t("noSessions"))}</div>`;
   }
@@ -691,8 +719,8 @@
   function turnText(turn) {
     const body = turn.message || turn.text || turn.content;
     if (typeof body === "string") return body;
-    if (Array.isArray(body)) return body.map(part => part.text || "").join("\n");
-    return body?.text || turn.type || "";
+    if (Array.isArray(body)) return body.map(part => typeof part === "string" ? part : part?.text || "").join("\n");
+    return typeof body?.text === "string" ? body.text : "";
   }
 
   function renderChat() {
@@ -992,7 +1020,9 @@
       if (data.found === false) throw new Error(state.lang === "zh" ? "会话不存在" : "Session not found");
       Object.assign(session, data.session);
       if (session.cwd) $("dispatchCwd").value = session.cwd;
-      chat.turns = data.turns || [];
+      chat.turns = (data.turns || []).filter(turn => turn && turn.kind !== "status" &&
+        !["task_started", "turn_aborted", "interrupted", "task_complete"].includes(turn.type) &&
+        turnText(turn).trim());
       // Drop local echoes only once the upstream log contains the completed exchange.
       chat.exchanges = chat.exchanges.filter(x => !x.record?.output || !chat.turns.some(turn =>
         turn.timestamp && Date.parse(turn.timestamp) >= x.started &&
@@ -1197,7 +1227,15 @@
     });
     $("sessionList").addEventListener("toggle", ev => {
       const group = ev.target;
-      if (!group.dataset.group || !group.isConnected) return;
+      if (!group.isConnected) return;
+      if (group.dataset.subagents) {
+        if (!state.sessionSearch.trim()) {
+          if (group.open) expandedSubagents.add(group.dataset.subagents);
+          else expandedSubagents.delete(group.dataset.subagents);
+        }
+        return;
+      }
+      if (!group.dataset.group) return;
       if (group.open) collapsed.delete(group.dataset.group);
       else collapsed.add(group.dataset.group);
     }, true);

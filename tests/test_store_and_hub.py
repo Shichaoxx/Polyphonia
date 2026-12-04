@@ -93,6 +93,16 @@ class HubTests(unittest.TestCase):
             transport_factory=self.factory, drivers={"codex": self.driver},
         )
 
+    def test_session_limit_preserves_parent_conversations(self):
+        parent = AgentSession("parent", "local", "codex", updated_at=STAMP)
+        child = replace(parent, session_id="child", updated_at="2026-02-01",
+                        metadata={"is_subagent": True, "parent_session_id": "parent"})
+        orphan = replace(child, session_id="orphan", updated_at="2026-03-01",
+                         metadata={"is_subagent": True, "parent_session_id": "missing"})
+        with patch.object(self.driver, "list_sessions", return_value=[parent, child, orphan]):
+            sessions = self.hub.list_sessions(host="local", adapter="codex", limit=1)
+        self.assertEqual([s["session_id"] for s in sessions], ["parent", "child"])
+
     def test_scope_violation_is_persisted_without_driver_or_gpu_probe(self):
         transport = FixtureHost(self.hub.config.hosts["local"])
         self.factory.side_effect = None

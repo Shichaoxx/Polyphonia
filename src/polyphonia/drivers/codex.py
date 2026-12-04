@@ -42,7 +42,26 @@ def timestamp(value):
 def iso(value):
     return datetime.datetime.fromtimestamp(value, datetime.timezone.utc).isoformat() if value is not None else None
 
-def rows(session_id=None, limit=None):
+def parent_id(source):
+    if not isinstance(source, str) or not source.lstrip().startswith("{"):
+        return None
+    try:
+        root = json.loads(source)
+    except (ValueError, RecursionError):
+        return None
+    pending = [root] if isinstance(root, dict) else []
+    while pending:
+        node = pending.pop()
+        if isinstance(node, dict):
+            parent = node.get("parent_thread_id")
+            if isinstance(parent, str) and parent.strip():
+                return parent.strip()
+            pending.extend(node.values())
+        elif isinstance(node, list):
+            pending.extend(node)
+    return None
+
+def rows(session_id=None, limit=None, database_ids=None):
     if not database.is_file() or database.is_symlink():
         return []
     # URI 对路径编码，确保只读模式不能被路径字符覆盖 / Encode the path to preserve SQLite read-only mode.
@@ -53,20 +72,32 @@ def rows(session_id=None, limit=None):
         id_column = next((key for key in ("id", "thread_id", "session_id") if key in columns), None)
         if not id_column:
             return []
-        keys = ("rollout_path", "cwd", "title", "first_user_message", "updated_at", "updated_at_ms", "archived")
+        keys = ("rollout_path", "cwd", "title", "first_user_message", "updated_at", "updated_at_ms",
+                "source", "agent_nickname", "agent_role", "archived")
         selected = [id_column + " AS session_id"] + [key for key in keys if key in columns]
         query = "SELECT " + ", ".join(selected) + " FROM threads"
-        args = []
         if session_id is not None:
-            query += " WHERE " + id_column + " = ?"
-            args.append(session_id)
+            return [dict(row) for row in db.execute(query + " WHERE " + id_column + " = ?", (session_id,))]
+        where = " WHERE COALESCE(archived, 0) = 0" if "archived" in columns else " WHERE 1"
         order = [key + " DESC" for key in ("updated_at_ms", "updated_at") if key in columns]
         order.append(id_column)
-        query += " ORDER BY " + ", ".join(order)
-        if limit is not None:
-            query += " LIMIT ?"
-            args.append(limit)
-        return [dict(row) for row in db.execute(query, args)]
+        recent = " ORDER BY " + ", ".join(order) + " LIMIT ?"
+        roots = query + where
+        if "source" in columns:
+            db.create_function("parent_id", 1, parent_id)
+            roots += " AND parent_id(source) IS NULL"
+        result = [dict(row) for row in db.execute(roots + recent, (limit,))]
+        if database_ids is not None and sum(1 for row in result if valid_id(row["session_id"])) < limit:
+            database_ids.update(row[0] for row in db.execute(
+                "SELECT " + id_column + " FROM threads"
+            ))
+        if "source" in columns:
+            selected_ids = {row["session_id"] for row in result}
+            db.create_function("selected_parent", 1, lambda key: key in selected_ids)
+            children = query + where + " AND parent_id(source) IS NOT NULL"
+            children += " ORDER BY selected_parent(parent_id(source)) DESC, " + ", ".join(order) + " LIMIT ?"
+            result.extend(dict(row) for row in db.execute(children, (limit,)))
+        return result
     finally:
         db.close()
 
@@ -169,16 +200,24 @@ def session_info(session_id, row, names):
         stamp for stamp in (timestamp(row.get("updated_at_ms")), timestamp(row.get("updated_at")),
                             timestamp(info.get("updated_at")), mtime) if stamp is not None
     ]
-    raw_title = (
-        info.get("thread_name") or info.get("title")
-        or row.get("title") or row.get("first_user_message") or session_id
-    )
+    parent = parent_id(row.get("source"))
+    nickname = (row.get("agent_nickname") or "").strip()
+    role = (row.get("agent_role") or "").strip()
+    metadata = {}
+    if parent:
+        metadata.update(is_subagent=True, parent_session_id=parent)
+        if nickname:
+            metadata["agent_nickname"] = nickname
+        if role:
+            metadata["agent_role"] = role
+    titles = (info.get("thread_name"), info.get("title"), row.get("title"), nickname, row.get("first_user_message"))
+    raw_title = next((title for title in titles if isinstance(title, str) and title.strip()), session_id)
     first_line = next((part.strip() for part in str(raw_title).splitlines() if part.strip()), session_id)
     compact_title = first_line if len(first_line) <= 140 else first_line[:139] + "…"
     return {
         "session_id": session_id, "title": compact_title,
         "cwd": row.get("cwd") or "", "status": status, "updated_at": iso(max(updated) if updated else None),
-        "rollout_path": str(path) if path else None, "metadata": {},
+        "rollout_path": str(path) if path else None, "metadata": metadata,
     }
 
 def recent_events(path, limit, after=None, terminal_only=False):
@@ -201,6 +240,9 @@ def recent_events(path, limit, after=None, terminal_only=False):
         if terminal_only and kind not in ("task_complete", "turn_aborted"):
             continue
         body = data.get("message") or data.get("last_agent_message") or data.get("reason") or ""
+        if not terminal_only and (kind not in ("user_message", "agent_message")
+                                  or not isinstance(body, str) or not body.strip()):
+            continue
         body = str(body)
         event = {
             "type": kind, "timestamp": row.get("timestamp"), "turn_id": data.get("turn_id"),
@@ -232,21 +274,24 @@ def main():
                 names[key] = info
     if action == "list":
         limit = PAYLOAD["limit"]
+        database_ids = set()
         entries = [
             session_info(row["session_id"], row, names)
-            for row in rows(limit=limit) if valid_id(row["session_id"])
+            for row in rows(limit=limit, database_ids=database_ids) if valid_id(row["session_id"])
         ]
-        seen = {entry["session_id"] for entry in entries}
-        if len(entries) < limit:
+        remaining = limit - sum(not entry["metadata"].get("is_subagent") for entry in entries)
+        if remaining > 0:
             extra = sorted(
                 names.items(), key=lambda pair: timestamp(pair[1].get("updated_at")) or 0, reverse=True,
             )
             for key, info in extra:
-                if key not in seen and valid_id(key):
+                if key not in database_ids and valid_id(key):
                     entries.append(session_info(key, info, names))
-                    if len(entries) == limit:
+                    remaining -= 1
+                    if remaining == 0:
                         break
-        return sorted(entries, key=lambda entry: entry["updated_at"] or "", reverse=True)
+        entries.sort(key=lambda entry: entry["updated_at"] or "", reverse=True)
+        return sorted(entries, key=lambda entry: bool(entry["metadata"].get("is_subagent")))
     row = next(iter(rows(session_id)), {})
     info = session_info(session_id, row, names)
     path = pathlib.Path(info["rollout_path"]) if info["rollout_path"] else None

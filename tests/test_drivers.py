@@ -75,17 +75,55 @@ class CodexTests(unittest.TestCase):
                 }) + "\n")
 
     def test_session_discovery_uses_read_only_dynamic_schema(self):
+        with (self.codex / "session_index.jsonl").open("a") as index:
+            index.write('{"id":"archived","thread_name":"Stale index entry"}\n')
         before = self.database.read_bytes()
         with patch("sqlite3.connect", wraps=sqlite3.connect) as connect:
             sessions = self.driver.list_sessions(self.transport, "node")
-        self.assertEqual(len(sessions), 3)
+        self.assertEqual([s.session_id for s in sessions], ["thread-1", "idle"])
         (uri,), kwargs = connect.call_args
         self.assertTrue(uri.endswith("?mode=ro"))
         self.assertTrue(kwargs["uri"])
         self.assertEqual(sessions[0].title, "Friendly thread")
         self.assertEqual(sessions[0].rollout_path, str(self.rollout.resolve()))
-        self.assertEqual([item.status for item in sessions], ["running", "archived", "idle"])
+        self.assertEqual([item.status for item in sessions], ["running", "idle"])
         self.assertEqual(self.database.read_bytes(), before)
+
+    def test_recent_subagents_do_not_displace_parents(self):
+        db = sqlite3.connect(self.database)
+        with db:
+            for column in ("source", "agent_nickname", "agent_role"):
+                db.execute("ALTER TABLE threads ADD COLUMN " + column + " TEXT")
+            db.execute("UPDATE threads SET source = 'malformed parent_thread_id'")
+            source = json.dumps({"subagent": {"thread_spawn": {"parent_thread_id": "thread-1"}}})
+            db.executemany(
+                "INSERT INTO threads (thread_id, title, updated_at_ms, source, agent_nickname, agent_role) "
+                "VALUES (?, '  ', ?, ?, ' Hilbert ', 'reviewer')",
+                [("child-" + str(i), 1800000000000 + i, source) for i in range(20)],
+            )
+            db.execute("INSERT INTO threads (thread_id, updated_at_ms, source) VALUES (?, ?, ?)",
+                       ("orphan", 1900000000000, '{"nested":[{"parent_thread_id":"missing"}]}'))
+        db.close()
+        sessions = self.driver.list_sessions(self.transport, "node", limit=2)
+        self.assertEqual([s.session_id for s in sessions], ["thread-1", "idle", "child-19", "child-18"])
+        self.assertEqual(sessions[2].title, "Hilbert")
+        self.assertEqual(sessions[2].metadata, {
+            "is_subagent": True, "parent_session_id": "thread-1", "agent_nickname": "Hilbert", "agent_role": "reviewer",
+        })
+        with (self.codex / "session_index.jsonl").open("a") as index:
+            index.write('{"id":"child-0"}\n{"id":"index-only"}\n')
+        sessions = self.driver.list_sessions(self.transport, "node", limit=3)
+        self.assertIn("index-only", [s.session_id for s in sessions])
+        self.assertNotIn("child-0", [s.session_id for s in sessions])
+        orphan = self.driver.peek(self.transport, "node", "orphan")["session"]
+        self.assertEqual(orphan["metadata"]["parent_session_id"], "missing")
+
+    def test_peek_skips_lifecycle_and_blank_turns_before_tail_limit(self):
+        self.append_events((1, "user_message", "Question"), (2, "agent_message", "Answer"),
+                           (3, "task_complete", "Answer"), (4, "task_started", ""),
+                           (5, "agent_message", "  "), (6, "turn_aborted", "interrupted"))
+        turns = self.driver.peek(self.transport, "node", "thread-1", tail=2)["turns"]
+        self.assertEqual([turn["message"] for turn in turns], ["Question", "Answer"])
 
     def test_probe_uses_boolean_auth_existence_only(self):
         (self.codex / "auth.json").touch()
