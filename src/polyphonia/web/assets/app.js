@@ -25,7 +25,8 @@
       sessionsTitle: "会话", groupAgent: "按 Agent", groupHost: "按主机",
       searchSessions: "搜索标题、目录或主机…",
       peekReadOnly: "只读",
-      sendToChat: "发送到对话",
+      sendToChat: "发送到主对话", copyLatest: "复制最新回复",
+      sessionFilters: "会话筛选", filtersActive: "已启用筛选",
       trackInChat: "新会话跟踪",
       trackingStarted: "已在新对话中开始跟踪",
       btnUseTarget: "发往此会话",
@@ -138,7 +139,8 @@
       sessionsTitle: "Sessions", groupAgent: "Agent", groupHost: "Host",
       searchSessions: "Search title, path, or host…",
       peekReadOnly: "Read-only",
-      sendToChat: "Send to chat",
+      sendToChat: "Send to main chat", copyLatest: "Copy latest reply",
+      sessionFilters: "Session filters", filtersActive: "Filters active",
       trackInChat: "Track in chat",
       trackingStarted: "Tracking started in a new chat",
       btnUseTarget: "Reply here",
@@ -366,10 +368,26 @@
   async function copyText(text, label) {
     try {
       await navigator.clipboard.writeText(text);
-      showToast(label || t("copied"));
     } catch {
-      showToast(state.lang === "zh" ? "复制失败" : "Copy failed");
+      // Embedded hosts can expose selection copying without the async clipboard API.
+      const previous = document.activeElement;
+      const field = document.createElement("textarea");
+      field.className = "clipboard-field";
+      field.value = text;
+      field.readOnly = true;
+      document.body.append(field);
+      try {
+        field.select();
+        if (!document.execCommand("copy")) throw new Error();
+      } catch {
+        showToast(state.lang === "zh" ? "复制失败" : "Copy failed");
+        return;
+      } finally {
+        field.remove();
+        previous?.focus({preventScroll:true});
+      }
     }
+    showToast(label || t("copied"));
   }
 
   function showToast(message) {
@@ -622,11 +640,14 @@
     $("sessionHostFilter").innerHTML = `<option value="">${esc(t("allHosts"))}</option>` +
       hosts.map((h) => `<option value="${esc(h.name)}">${esc(h.label || h.name)}</option>`).join("");
     $("sessionHostFilter").value = prevFilterHost;
+    state.sessionHostFilter = $("sessionHostFilter").value;
 
     const prevFilterAd = state.sessionAdapterFilter;
     $("sessionAdapterFilter").innerHTML = `<option value="">${esc(t("allAdapters"))}</option>` +
-      adapters.filter((a) => a.supports_sessions).map((a) => `<option value="${esc(a.name)}">${esc(a.label || a.name)}</option>`).join("");
+      adapters.filter(a => a.supports_sessions || hasPet(a))
+        .map(a => `<option value="${esc(a.name)}">${esc(a.label || a.name)}</option>`).join("");
     $("sessionAdapterFilter").value = prevFilterAd;
+    state.sessionAdapterFilter = $("sessionAdapterFilter").value;
 
     const prevDispatchHost = $("dispatchHost").value;
     $("dispatchHost").innerHTML = hosts.filter((h) => h.enabled)
@@ -669,45 +690,37 @@
   }));
   const color = adapter => colors.get(adapter) || "#ef4444";
   const soulHeart = (adapter, running = false) => `<svg class="soul-heart${running ? " running" : ""}" style="--agent:${color(adapter)}" viewBox="0 0 11 10" width="12" height="11" aria-hidden="true" shape-rendering="crispEdges"><path fill="currentColor" d="M2 0h2v1h1v1h1V1h1V0h2v1h1v1h1v3h-1v1H9v1H8v1H7v1H6v1H5V9H4V8H3V7H2V6H1V5H0V2h1V1h1V0z"/></svg>`;
-  // Each silhouette uses an integer grid. The second path adds the pale markings.
-  const petArt = new Map(Object.entries({
-    codex: [
-      "M4 0h2v1h1V0h2v1H8v1H6v1H4V2H3V1h1z M2 3h2v1h4V3h2v5H9v2H7V9H5v1H3V8H2z M0 5h1v2h2v1H1V7H0z",
-      "M4 7h4v1H4z"],
-    "claude-code": [
-      "M1 1h2v1h1v1h4V2h1V1h2v5h-1v1H9v2H8v1H7V9H5v1H4V8H3V7H2V6H1z M9 8h1V6h2v3h-1v1H9z",
-      "M2 5h2v1h1v1h2V6h1V5h2v2H9v1H7v1H5V8H3V7H2z M10 6h2v1h-2z"],
-    antigravity: [
-      "M0 2h1v1h2v1h1V3h4v1h1V3h2V2h1v3h-2v1h2v1h-2v1H9v1H8v1H7V9H5v1H4V9H3V8H2V7H0V6h2V5H0z",
-      "M6 0h1v1h1v1H7v1H6V2H5V1h1z M4 7h4v1H4z"],
-    pi: [
-      "M2 1h1v1h1v1h3V2h1V1h2v3h1v4h1v2H9V9H7v1H5V9H3v1H0V8h1V4h1z",
-      "M2 7h2v1H2z M8 7h2v1H8z"],
-    hermes: [
-      "M5 1h3v1H7v1H6v1h2v1h1V4h1V3h2v4h-1v1H9v1H8v1H7V9H5v1H4V8H2V7H1V6H0V3h2v1h1v1h1V4h1z",
-      "M0 3h2v1h1v1h1v1H2V5H0z M9 5h1V4h2v2h-1v1H9z"]
-  }));
+  function hasPet(adapter) {
+    return adapter.enabled && $(`pet-${adapter.name}`)?.closest(".pet-sprites");
+  }
+
   function renderPerches(selected) {
+    const pets = state.overview.adapters.filter(hasPet);
+    const roster = pets.map(a => a.name).join(" ");
     const running = new Set(state.overview.sessions.filter(s => s.status === "running").map(s => s.adapter));
-    const markup = state.overview.adapters.filter(a => a.enabled && petArt.has(a.name)).map((a, i) => {
-      const [body, markings] = petArt.get(a.name);
-      const live = running.has(a.name);
-      const status = live ? t("stRunning") : t("stIdle");
-      const title = esc(`${a.label || a.name} · ${status} / ${state.lang === "zh" ? "点击切换" : "Click to switch"}`);
-      return `<button type="button" class="pet${live || selected === a.name ? " lit" : ""}" data-pet="${esc(a.name)}"
-        style="--pet:${color(a.name)};--delay:${-0.63*i}s" aria-pressed="${selected === a.name}" aria-label="${title}" title="${title}">
-        <svg aria-hidden="true" shape-rendering="crispEdges" viewBox="0 0 12 10"><path fill="currentColor" d="${body}"/>
-        <path fill="#fff4db" d="${markings}"/><path fill="#172333" d="M4 5h1v1H4z M7 5h1v1H7z"/></svg></button>`;
-    }).join("");
+    for (const exchange of chat.exchanges) {
+      if (!exchange.record && !exchange.dryRun) running.add(exchange.adapter);
+    }
     for (const perch of document.querySelectorAll(".pet-perch")) {
-      if (perchMarkup.get(perch) === markup) continue;
-      const focused = perch.contains(document.activeElement) && document.activeElement.dataset.pet;
-      perch.innerHTML = markup;
-      perchMarkup.set(perch, markup);
-      if (focused) perch.querySelector(`[data-pet="${CSS.escape(focused)}"]`)?.focus({preventScroll:true});
+      // Keep buttons mounted across routing changes so focus and springs survive a refresh.
+      if (perch.dataset.roster !== roster) {
+        perch.innerHTML = pets.map((a, i) => `<button type="button" class="pet" data-pet="${esc(a.name)}"
+          style="--pet:${color(a.name)};--period:${2.8 + i * .2}s;--delay:${-.63 * i}s">
+          <svg class="pet-body" viewBox="0 0 16 14" shape-rendering="crispEdges" aria-hidden="true"><use href="#pet-${esc(a.name)}"/></svg>
+          <svg class="pet-note" viewBox="0 0 7 8" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M3 0h2v1h2v2H5V2H4v4H3v1H1V6H0V5h1V4h2z"/></svg>
+        </button>`).join("");
+        perch.dataset.roster = roster;
+      }
+      pets.forEach((a, i) => {
+        const button = perch.children[i];
+        const live = running.has(a.name);
+        button.classList.toggle("lit", live);
+        button.setAttribute("aria-pressed", String(selected === a.name));
+        button.title = `${a.label || a.name} · ${t(live ? "stRunning" : "stIdle")}`;
+        button.setAttribute("aria-label", button.title);
+      });
     }
   }
-  const perchMarkup = new WeakMap();
   const pickerSync = new Map();
   let openPicker = null;
   const pickerTitles = {host: "lblHost", adapter: "lblAdapter", mode: "lblSandbox", gpu: "lblGpuPolicy"};
@@ -886,6 +899,9 @@
   }
 
   function renderSessions() {
+    const filtered = Boolean(state.sessionHostFilter || state.sessionAdapterFilter || state.sessionStatusFilter);
+    $("toggleFiltersBtn").classList.toggle("has-filters", filtered);
+    $("toggleFiltersBtn").querySelector(".filter-active-label").hidden = !filtered;
     const agents = new Map();
     const hosts = new Map();
     const hostLabels = new Map(state.overview.hosts.map(h => [h.name, h.label || h.name]));
@@ -962,7 +978,7 @@
     }
     function row(s, child = false) {
       const selected = state.activePeek && sessionKey(state.activePeek) === sessionKey(s);
-      return `<button class="session-row${s.status === "running" ? " is-running" : ""}" aria-pressed="${!!selected}" data-session="${esc(sessionKey(s))}" style="--agent:${color(s.adapter)}">
+      return `<button class="session-row${primaryKeys.has(sessionKey(s)) ? " is-primary" : ""}${s.status === "running" ? " is-running" : ""}" aria-pressed="${!!selected}" data-session="${esc(sessionKey(s))}" style="--agent:${color(s.adapter)}">
         ${soulHeart(s.adapter, s.status === "running")}<strong>${child ? "↳ " : ""}${esc((child && s.metadata?.agent_nickname) || s.title || s.session_id)}</strong>
         <span class="row-meta">${sourceBadge(s)}<span>${esc(hostLabels.get(s.host) || s.host)} · ${esc(repoLabel(s.cwd))}</span> · <time>${esc(formatRelative(s.updated_at))}</time></span></button>` + disclosure(sessionKey(s), children.get(sessionKey(s)));
     }
@@ -1008,6 +1024,15 @@
     return typeof body?.text === "string" ? body.text : "";
   }
 
+  function latestReply() {
+    const exchange = chat.exchanges.findLast(x => !x.dryRun && x.record?.status === "completed" && x.record.output?.trim());
+    if (exchange) return exchange.record.output;
+    const turn = chat.turns.findLast(item =>
+      ["agent_message", "assistant_message", "agent_summary", "assistant", "model"].includes(item.type) ||
+      ["assistant", "agent", "model"].includes(item.role));
+    return turn ? turnText(turn) : "";
+  }
+
   function renderChat() {
     const session = state.activePeek;
     const host = $("dispatchHost").value;
@@ -1021,6 +1046,7 @@
     $("peekMeta").innerHTML = [`<span>${adapter ? soulHeart(adapter) : ""} ${esc(adapter || "—")}</span>`,
       `<span>${esc(host || "—")}</span>`, `<code title="${esc(cwd)}">${esc(cwd || "—")}</code>`,
       statusBadge(session?.status || "idle")].join("");
+    $("copyLatestBtn").disabled = !latestReply();
     $("peekRefreshBtn").hidden = !session;
     $("clearTargetSessionBtn").hidden = !$("dispatchTargetSession").value;
     if (!session) {
@@ -1287,6 +1313,11 @@
     const request = ++peekRequest;
     const key = sessionKey({host, adapter, session_id: sessionId});
     const session = state.overview.sessions.find(s => sessionKey(s) === key) || {host, adapter, session_id: sessionId, cwd: $("dispatchCwd").value};
+    if (!background && (!state.activePeek || sessionKey(state.activePeek) !== key)) {
+      stream.classList.remove("is-entering");
+      void stream.offsetWidth;
+      stream.classList.add("is-entering");
+    }
     state.activePeek = session;
     if (!sessionChats.has(key)) sessionChats.set(key, conversation());
     chat = sessionChats.get(key);
@@ -1476,6 +1507,11 @@
     });
 
     // 会话过滤与卡片动作 / Session filters & actions
+    $("toggleFiltersBtn").addEventListener("click", () => {
+      const tray = $("sessionFilterTray");
+      tray.inert = !tray.inert;
+      $("toggleFiltersBtn").setAttribute("aria-expanded", String(!tray.inert));
+    });
     $("sessionHostFilter").addEventListener("change", (ev) => {
       state.sessionHostFilter = ev.target.value;
       state.selectedHost = ev.target.value;
@@ -1506,6 +1542,7 @@
       state.sessionStatusFilter = btn.dataset.sessStatus;
       document.querySelectorAll("#sessionStatusFilter .seg-btn").forEach((b) => {
         b.classList.toggle("is-active", b === btn);
+        b.setAttribute("aria-pressed", String(b === btn));
       });
       renderSessions();
     });
@@ -1542,18 +1579,36 @@
       for (const id of ["dispatchPrompt","reviewQuestion","reviewDiff"]) $(id).value = "";
       $(state.composerMode === "dispatch" ? "dispatchPrompt" : "reviewQuestion").focus();
     });
+    const hopTimers = new WeakMap();
     for (const perch of document.querySelectorAll(".pet-perch")) {
       perch.addEventListener("click", ev => {
         const pet = ev.target.closest("[data-pet]");
         if (!pet) return;
+        const agent = pet.dataset.pet;
         const select = $("dispatchAdapter");
-        if (select.value !== pet.dataset.pet) {
-          select.value = pet.dataset.pet;
+        if (select.value !== agent) {
+          select.value = agent;
           select.dispatchEvent(new Event("change"));
+        }
+        pet.classList.remove("is-hopping");
+        void pet.offsetWidth;
+        pet.classList.add("is-hopping");
+        clearTimeout(hopTimers.get(pet));
+        hopTimers.set(pet, setTimeout(() => pet.classList.remove("is-hopping"), 420));
+        if (matchMedia("(width < 760px)").matches) {
+          setPickerValue("sessionAdapterFilter", agent);
+          state.sessionAdapterFilter = agent;
+          renderSessions();
+          const label = select.selectedOptions[0].textContent;
+          showToast(state.lang === "zh" ? `已选择 ${label}` : `Selected ${label}`);
         }
       });
     }
     $("gpuVialStrip").addEventListener("click", () => setView("nodes"));
+    $("copyLatestBtn").addEventListener("click", () => {
+      const reply = latestReply();
+      if (reply) copyText(reply);
+    });
     $("peekRefreshBtn").addEventListener("click", () => {
       const s = state.activePeek;
       if (s) openPeek(s.host, s.adapter, s.session_id);

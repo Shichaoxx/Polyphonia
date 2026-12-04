@@ -14,7 +14,10 @@
   --font-mono: "SF Mono", "JetBrains Mono", ui-monospace, Menlo, Monaco, Consolas, monospace;
 
   --bg: var(--canvas);
-  --canvas: #f6f7fb;
+  --canvas: #f7f7fa;
+  --grid-dot: rgba(73, 55, 81, .055);
+  --rim: linear-gradient(100deg, #d79745, #ffdda8 24%, #e8adb0 50%, #d3c5e6 76%, #e6ddd7);
+  --primary-card: rgba(255, 255, 255, .55);
   --bg-elevated: rgba(255, 255, 255, 0.78);
   --bg-subtle: rgba(52, 68, 100, 0.052);
   --bg-inset: #eef0f6;
@@ -50,15 +53,18 @@
 html[data-theme="dark"] {
   color-scheme: dark;
   --bg: var(--canvas);
-  --canvas: #090a0f;
+  --canvas: #06070b;
+  --grid-dot: rgba(215, 224, 255, .048);
+  --rim: linear-gradient(100deg, rgba(251,146,60,.85), rgba(244,63,94,.65) 38%, rgba(139,92,246,.45) 70%, rgba(255,255,255,.08));
+  --primary-card: rgba(255, 255, 255, .025);
   --bg-elevated: rgba(255, 255, 255, 0.052);
   --bg-subtle: rgba(255, 255, 255, 0.028);
   --bg-inset: #111219;
-  --bg-glass: rgba(23, 24, 34, 0.86);
+  --bg-glass: rgba(15, 17, 25, 0.78);
   --ink: #eef0f8;
   --ink-secondary: #b9bfd0;
   --ink-muted: #949caf;
-  --border: rgba(255, 255, 255, 0.08);
+  --border: rgba(255, 255, 255, 0.085);
   --border-strong: rgba(255, 255, 255, 0.16);
   --accent: #fb923c;
   --accent-hover: #fdba74;
@@ -70,7 +76,7 @@ html[data-theme="dark"] {
   --mineral: #92bcff;
   --ochre: #e4b26b;
   --crimson: #f08ba2;
-  --specular: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --specular: inset 0 1px 0 rgba(255, 255, 255, 0.09);
   --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.2);
   --shadow-md: 0 10px 28px -8px rgba(0, 0, 0, 0.45);
 }
@@ -1351,7 +1357,7 @@ body:has(#viewDeck:not([hidden])) #viewDeck { flex:1; }
 .session-heading { display:flex; align-items:center; justify-content:space-between; gap:6px; margin-bottom:8px; }
 .session-heading h2 { margin:0; }
 #sessionGrouping .seg-btn { padding:2px 7px; font-size:10.5px; }
-.tree-tools input { margin-bottom:8px; }
+
 #sessionStatusFilter {
   display:grid; grid-template-columns:repeat(3, 1fr); width:100%;
   border-radius:999px; box-shadow:var(--specular);
@@ -1422,8 +1428,12 @@ summary { cursor:pointer; }
 .code-block { background:var(--bg-subtle); border-radius:8px; padding:5px; text-align:right; }
 .code-block pre { text-align:left; }
 .composer-dock { padding:8px clamp(10px,3vw,44px) 15px; max-height:55dvh; overflow:auto; }
-#dispatchForm { max-width:780px; margin:0 auto; padding:12px; gap:8px; border:1px solid var(--border-strong); border-radius:18px; background:var(--bg-glass); box-shadow:var(--specular), var(--shadow-md); backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px); }
-#dispatchForm:focus-within { border-color:color-mix(in srgb, var(--accent) 50%, transparent); box-shadow:var(--specular), 0 0 0 3px var(--accent-glow), var(--shadow-md); }
+#dispatchForm {
+  position:relative; isolation:isolate; max-width:780px; margin:0 auto; padding:12px; gap:8px;
+  border:1.5px solid transparent; border-radius:20px; background:var(--bg-glass) padding-box;
+  box-shadow:var(--specular), var(--shadow-md);
+  backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px);
+}
 .routing { display:grid; grid-template-columns:.95fr 1fr 1.35fr; gap:5px; }
 .routing .field { min-width:0; }
 .routing .field-label, #standardPromptGroup .field-label { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
@@ -1478,7 +1488,12 @@ summary { cursor:pointer; }
 .composer-dock .composer-actions { display:flex; gap:5px; }
 
 body {
-  background-image:radial-gradient(ellipse 65% 40% at 50% -10%, rgba(249, 115, 22, 0.09), transparent 70%);
+  background-color:var(--canvas);
+  background-image:
+    radial-gradient(ellipse 75% 45% at 50% -12%, rgba(249, 115, 22, 0.11), transparent 68%),
+    radial-gradient(ellipse 50% 35% at 85% 15%, rgba(139, 92, 246, 0.06), transparent 65%),
+    radial-gradient(circle at 1px 1px, var(--grid-dot) .7px, transparent .95px);
+  background-size:auto, auto, 16px 16px;
   background-attachment:fixed;
 }
 .topbar, .rail-section, .card, .kpi-bar, .modal-card {
@@ -1488,7 +1503,7 @@ body {
   backdrop-filter:blur(14px);
   -webkit-backdrop-filter:blur(14px);
 }
-.modal-card { background:var(--bg-glass); }
+.modal-card, .rail-section, .card, .kpi-bar { background:var(--bg-glass); }
 .modal { border-radius:var(--radius-lg); }
 .topbar .nav-tab, .composer-tools :is(.segmented, .seg-btn, .policy-pill, summary, .ghost-btn) {
   border-radius:999px;
@@ -1661,20 +1676,52 @@ html[data-theme="dark"] .opt-menu {
 }
 
 /* Compact session rail */
-.cockpit-sidebar { padding:12px; }
+.cockpit-sidebar { padding:12px; background:var(--bg-glass); box-shadow:var(--specular); }
 .sidebar-topbar { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:6px; align-items:center; }
 .sidebar-topbar .node-summary { justify-content:flex-start; min-width:0; gap:5px; margin:0; padding:4px 8px; }
 .sidebar-topbar .new-chat { width:auto; gap:3px; padding:5px 8px; font-size:12px; }
-.tree-tools { margin-top:8px; padding:7px 0 4px; }
-.session-heading, .tree-tools input { margin-bottom:4px; }
-.tree-tools input { height:27px; padding:3px 9px; font-size:12px; }
+.sidebar-topbar .new-chat { border-radius:999px; }
+.tree-tools { margin:8px 0 6px; padding:0; border:0; }
+.session-search { position:relative; display:flex; align-items:center; }
+.search-glyph { position:absolute; left:10px; color:var(--ink-muted); pointer-events:none; }
+#sessionSearchInput {
+  height:32px; padding:0 38px 0 32px; border-radius:11px; border-color:var(--border);
+  background:var(--bg-glass); box-shadow:var(--specular); font-size:12px;
+}
+#sessionSearchInput:focus { border-color:var(--accent); }
+#toggleFiltersBtn {
+  position:absolute; right:3px; width:29px; height:26px; display:grid; place-items:center;
+  padding:0; color:var(--ink-secondary); background:transparent; border:0; border-radius:8px;
+}
+#toggleFiltersBtn:is(:hover,[aria-expanded="true"]) { background:var(--accent-soft); color:var(--accent-hover); }
+#toggleFiltersBtn.has-filters::after {
+  content:""; position:absolute; top:2px; right:3px; width:6px; height:6px;
+  border-radius:50%; background:#f97316; box-shadow:0 0 0 1.5px var(--bg-inset);
+}
+.clipboard-field { position:fixed; top:0; left:-10000px; }
+.sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+.filter-tray { display:grid; grid-template-rows:1fr; opacity:1; }
+.filter-tray[inert] { grid-template-rows:0fr; opacity:0; }
+.filter-tray-inner { min-height:0; overflow:hidden; }
+.filter-tray .session-heading { margin:9px 2px 6px; }
+.filter-tray .tree-filters { margin-bottom:4px; }
 .tree-filters { gap:4px; margin-top:4px; }
 .tree-filters .opt-trigger { height:24px; font-size:11px; }
 #sessionStatusFilter .seg-btn { padding-block:2px; }
 #sessionList .session-history { margin:3px 0 6px; border:0; padding:0; }
 #sessionList .session-history > summary { color:var(--ink-secondary); font:11px/1.4 var(--font-sans); }
 #sessionList .session-history > summary::before { content:"▸"; }
-.session-row strong { color:var(--ink); font-weight:620; }
+.session-row.is-primary {
+  padding:10px 12px; margin:0 0 6px; border-radius:12px;
+  background:var(--primary-card); border-color:var(--border);
+}
+.session-row.is-primary strong { color:var(--ink); font-size:13px; font-weight:600; }
+.session-row.is-primary .row-meta { font-size:11px; }
+.session-row.is-primary:hover {
+  background:var(--bg-glass); border-color:var(--border-strong);
+  box-shadow:var(--specular),var(--shadow-sm);
+}
+.session-history .session-row { padding:4px 8px; margin:1px 0; }
 .session-history .session-row strong { color:var(--ink-secondary); font-weight:500; }
 .row-meta { gap:4px; }
 .row-meta span { padding:0; background:transparent; }
@@ -1698,41 +1745,72 @@ html[data-theme="dark"] .opt-menu {
   to { box-shadow:var(--specular),0 0 8px color-mix(in srgb,var(--edge) 19%,transparent); }
 }
 
-/* The same spectrum paints the hairline and its diffuse reflection. */
-.cockpit-chat { background-image:radial-gradient(ellipse 80% 170px at 40% 0%,#fb923c12,transparent); }
-.composer-dock { padding-top:34px; }
-#dispatchForm {
-  position:relative;
-  --rim:linear-gradient(90deg, transparent,#fb923c 12%,#f43f5e 46%,#8b5cf6 74%,transparent);
+/* Mask the center out of the rim so the glass stays translucent. */
+.composer-dock { padding-top:52px; }
+#dispatchForm::before, #dispatchForm::after { content:""; position:absolute; pointer-events:none; }
+#dispatchForm::before {
+  inset:-1.5px; padding:1.5px; border-radius:inherit; background:var(--rim); opacity:.82;
+  -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite:xor;
+  mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite:exclude;
 }
-#dispatchForm::before, #dispatchForm::after {
-  content:""; position:absolute; inset:-1px 12px auto; pointer-events:none;
-  height:1.5px; background:var(--rim); opacity:.78;
+#dispatchForm::after {
+  z-index:-1; inset:-6px 8% auto 3%; height:9px; border-radius:50%;
+  background:linear-gradient(90deg, #fb923c, #f43f5e 43%, transparent 88%);
+  filter:blur(14px); opacity:.23;
 }
-#dispatchForm::after { top:1px; height:6px; filter:blur(5px); opacity:.30; }
 #dispatchForm:is(:focus-within,.is-waiting)::before { opacity:1; }
-#dispatchForm:is(:focus-within,.is-waiting)::after { opacity:.74; }
-.cockpit-chat:has(#dispatchForm:is(:focus-within,.is-waiting)) {
-  background-image:radial-gradient(ellipse 80% 170px at 40% 0%,#fb923c21,transparent);
-}
-.pet-perch { display:flex; align-items:flex-end; gap:2px; pointer-events:auto; }
+#dispatchForm:is(:focus-within,.is-waiting)::after { opacity:.52; }
+#dispatchForm:focus-within { box-shadow:var(--specular), 0 0 0 2px var(--accent-soft), var(--shadow-md); }
+.chat-actions .subtle-btn { border-radius:8px; }
+#copyLatestBtn { display:inline-flex; align-items:center; gap:5px; color:var(--ink-secondary); }
+#copyLatestBtn:disabled { opacity:.45; cursor:default; }
+#copyLatestBtn:not(:disabled):hover { color:var(--ink); background:var(--bg-subtle); }
+.pet-sprites { position:absolute; pointer-events:none; }
+.pet-perch { display:flex; align-items:flex-end; gap:3px; }
 .dock-perch { position:absolute; bottom:100%; right:18px; z-index:1; }
 .mini-perch { display:none; }
 .pet {
-  position:relative; display:grid; place-items:end center; width:28px; height:28px;
-  padding:0; color:var(--pet); border:0; background:transparent; cursor:pointer;
+  position:relative; display:grid; place-items:end center; width:34px; height:32px;
+  padding:0; border:0; border-radius:6px; background:transparent; transform-origin:bottom center;
 }
-.pet svg { width:24px; height:20px; filter:drop-shadow(0 1px 0 #18233255); }
-.pet.lit svg, .pet:hover svg { filter:drop-shadow(0 0 3px color-mix(in srgb,var(--pet) 60%,transparent)); }
-.pet.lit::after { content:"✦"; position:absolute; top:-3px; right:3px; font:10px/1 monospace; color:var(--pet); }
-.pet:focus-visible { outline:2px solid var(--pet); outline-offset:1px; border-radius:4px; }
+.pet-body { width:32px; height:28px; transform-origin:50% 100%; filter:drop-shadow(0 1px 1px #28304038); }
+.pet[aria-pressed="true"] .pet-body { filter:drop-shadow(0 0 3px color-mix(in srgb, var(--pet) 54%, transparent)); }
+.pet.lit .pet-body { filter:drop-shadow(0 0 4px #fb923c75); }
+.pet-note { display:none; position:absolute; width:9px; height:10px; right:1px; bottom:27px; color:var(--ochre); }
+.pet.lit .pet-note { display:block; }
+.pet:focus-visible { outline:2px solid var(--pet); outline-offset:2px; }
 @media (width < 760px) {
-  #viewDeck:not(.is-narrow-chat) .mini-perch:not(:empty) { display:flex; padding-left:9px; }
+  #viewDeck:not(.is-narrow-chat) .mini-perch:not(:empty) { display:flex; padding:12px 0 0 9px; }
 }
 @media (prefers-reduced-motion:no-preference) {
-  #dispatchForm::before, #dispatchForm::after { transition:opacity .32s ease; }
-  .pet svg, .pet.lit::after { animation:pet-idle 3.2s ease-in-out var(--delay) infinite; }
-  @keyframes pet-idle { 50% { transform:translateY(-2px); } }
+  .filter-tray { transition:grid-template-rows 180ms var(--ease-spring), opacity 180ms ease; }
+  .session-row.is-primary:hover { transform:translateY(-1px); }
+  #dispatchForm::before, #dispatchForm::after { transition:opacity .3s ease; }
+  #dispatchForm.is-waiting::after { animation:rim-breathe 2.8s ease-in-out infinite alternate; }
+  @keyframes rim-breathe { from { opacity:.3; } to { opacity:.65; } }
+  .pet-body { animation:pet-idle var(--period) ease-in-out var(--delay) infinite; }
+  .pet.lit .pet-note { animation:note-float 1.8s ease-out var(--delay) infinite; }
+  .pet:is(:hover,:focus-visible) { transform:translateY(-4px) scale(1.12); }
+  .pet.is-hopping { animation:pet-hop 420ms var(--ease-spring); }
+  @keyframes pet-idle { 0%, 35%, 100% { translate:0 0; } 68% { translate:0 -2px; } }
+  @keyframes note-float {
+    0% { opacity:0; transform:translateY(2px); }
+    25%, 65% { opacity:1; }
+    100% { opacity:0; transform:translate(2px,-6px); }
+  }
+  @keyframes pet-hop {
+    0% { transform:scale(1.08,.9); }
+    38% { transform:translateY(-9px) scale(.98,1.1); }
+    74% { transform:translateY(0) scale(1.08,.94); }
+  }
+  @keyframes view-in { from { opacity:0; transform:translateY(4px); } to { opacity:1; transform:translateY(0); } }
+  #chatStream.is-entering { animation:view-in 180ms var(--ease-spring); }
+}
+@media (width < 760px) and (prefers-reduced-motion:no-preference) {
+  #viewDeck:not(.is-narrow-chat) .cockpit-sidebar,
+  #viewDeck.is-narrow-chat .cockpit-chat { animation:view-in 180ms var(--ease-spring); }
 }
 @media (prefers-reduced-motion:reduce) {
   .session-row.is-running { animation:none; }
@@ -1740,6 +1818,45 @@ html[data-theme="dark"] .opt-menu {
 </style>
 </head>
 <body>
+  <svg class="pet-sprites" width="0" height="0" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <g id="pet-codex">
+        <path fill="#22c55e" d="M3 3h2v1h1v1h5V4h1V3h2v7h-1v3h-1v1H9v-1H7v1H4v-2H2v-1H1V8h2v2h1V6H3z"/>
+        <path fill="#86efac" d="M5 0h2v1h1v1h1V1h1V0h3v1h-1v1h-2v1H9v2H8V3H7V2H5z M6 10h5v2H6z"/>
+        <path fill="#15803d" d="M1 8h1v2H1z M4 13h3v1H4z M9 13h3v1H9z"/>
+        <path fill="#14161f" d="M5 7h2v2H5z M10 7h2v2h-2z M8 9h1v1H8z"/>
+        <path fill="#fb7185" d="M4 9h2v1H4z M11 9h2v1h-2z"/>
+      </g>
+      <g id="pet-claude-code">
+        <path fill="#f97316" d="M1 1h2v1h1v1h1v1h4V3h1V2h1V1h2v6h-1v2h-1v2h1v-1h1V8h2v4h-1v1h-4v1H8v-1H5v1H3v-3H2V9H1V7H0V5h1z"/>
+        <path fill="#fed7aa" d="M2 3h1v1h1v1H2z M11 3h1v2h-2V4h1z M1 7h2v1h2v1h3V8h2V7h2v2h-2v1H9v1H5v-1H3V9H2V8H1z M13 8h2v2h-2z"/>
+        <path fill="#14161f" d="M3 6h2v2H3z M8 6h2v2H8z M6 8h1v1H6z"/>
+        <path fill="#fbbf24" d="M14 2h1v1h1v1h-1v1h-1V4h-1V3h1z"/>
+        <path fill="#9a3412" d="M3 13h2v1H3z M8 13h2v1H8z"/>
+      </g>
+      <g id="pet-antigravity">
+        <path fill="#60a5fa" d="M0 2h2v2h2v2h1v4H3v1H1V9h2V8H1V7H0V6h3V5H1V4H0z M14 2h2v2h-1v1h-2v1h3v1h-1v1h-2v1h2v2h-2v-1h-2V6h1V4h2z"/>
+        <path fill="#e2e8f0" d="M6 4h4v1h2v1h1v4h-1v2h-1v2H9v-1H7v1H4v-2h1v-1H4v-1H3V6h1V5h2z"/>
+        <path fill="#bfdbfe" d="M7 0h1v1h1v1h1v1H9v1H7V3H6V2h1z M5 11h6v1H5z M4 13h3v1H4z M9 13h2v1H9z"/>
+        <path fill="#14161f" d="M5 7h1v2H5z M10 7h1v2h-1z M7 9h2v1H7z"/>
+        <path fill="#fb7185" d="M3 9h2v1H3z M11 9h2v1h-2z"/>
+      </g>
+      <g id="pet-pi">
+        <path fill="#a855f7" d="M2 1h2v1h1v1h1v1h3V3h1V2h1V1h2v5h1v4h-1v1h1v-1h1V8h1v4h-1v1h-3v1H9v-1H6v1H3v-3H2v-1H1V6h1z"/>
+        <path fill="#ddd6fe" d="M3 3h1v1h1v1H3z M11 3h1v2h-2V4h1z M5 10h4v2H5z"/>
+        <path fill="#14161f" d="M4 6h2v2H4z M9 6h2v2H9z M7 8h1v1H7z"/>
+        <path fill="#facc15" d="M10 8h1v1h2v1h-1v2h-1v-1h-1v1H9v-2H8V9h2z"/>
+        <path fill="#7e22ce" d="M3 13h3v1H3z M9 13h3v1H9z"/>
+      </g>
+      <g id="pet-hermes">
+        <path fill="#f8fafc" d="M0 5h1v1h2v1h2v4H3v-1H2V9H1V8H0z M15 5h1v3h-1v1h-1v1h-1v1h-2V7h2V6h2z"/>
+        <path fill="#06b6d4" d="M4 3h1v1h1v1h4V4h1V3h1v3h1v5h-1v2h-1v1H9v-1H7v1H5v-1H4v-2H3V6h1z"/>
+        <path fill="#a5f3fc" d="M0 7h2v1h1v1H1V8H0z M14 7h2v1h-1v1h-2V8h1z M6 10h4v2H6z"/>
+        <path fill="#14161f" d="M5 7h1v2H5z M10 7h1v2h-1z M7 9h2v1H7z"/>
+        <path fill="#fbbf24" d="M6 0h4v1H6z M4 1h2v1H4z M10 1h2v1h-2z M6 2h4v1H6z"/>
+      </g>
+    </defs>
+  </svg>
   <!-- 常驻毛玻璃顶栏 / Sticky frosted header -->
   <header class="topbar" id="topbar">
     <div class="topbar-inner">
@@ -1810,22 +1927,34 @@ html[data-theme="dark"] .opt-menu {
         <button class="new-chat" id="newChatBtn" type="button"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span data-i18n="newChat">新建</span></button>
       </div>
       <div class="tree-tools">
-        <div class="session-heading">
-          <h2 id="sessionsTitle" data-i18n="sessionsTitle">会话</h2>
-          <div class="segmented small" id="sessionGrouping" role="group" aria-labelledby="sessionsTitle">
-            <button type="button" class="seg-btn is-active" data-group-by="agent" aria-pressed="true" data-i18n="groupAgent">按 Agent</button>
-            <button type="button" class="seg-btn" data-group-by="host" aria-pressed="false" data-i18n="groupHost">按主机</button>
+        <div class="session-search">
+          <svg class="search-glyph" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="6.8" cy="6.8" r="4.4"/><path d="m10 10 3.6 3.6" stroke-linecap="round"/></svg>
+          <input class="field-input" id="sessionSearchInput" type="search" aria-label="Search sessions" data-i18n-placeholder="searchSessions">
+          <button id="toggleFiltersBtn" type="button" aria-controls="sessionFilterTray" aria-expanded="false">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M2 5h3m4 0h5M2 11h7m4 0h1"/><circle cx="7" cy="5" r="2"/><circle cx="11" cy="11" r="2"/></svg>
+            <span class="sr-only" data-i18n="sessionFilters">会话筛选</span>
+            <span class="sr-only filter-active-label" data-i18n="filtersActive" hidden>已启用筛选</span>
+          </button>
+        </div>
+        <div class="filter-tray" id="sessionFilterTray" inert>
+          <div class="filter-tray-inner">
+            <div class="session-heading">
+              <h2 id="sessionsTitle" data-i18n="sessionsTitle">会话</h2>
+              <div class="segmented small" id="sessionGrouping" role="group" aria-labelledby="sessionsTitle">
+                <button type="button" class="seg-btn is-active" data-group-by="agent" aria-pressed="true" data-i18n="groupAgent">按 Agent</button>
+                <button type="button" class="seg-btn" data-group-by="host" aria-pressed="false" data-i18n="groupHost">按主机</button>
+              </div>
+            </div>
+            <div class="segmented small" id="sessionStatusFilter" role="group" aria-label="Session status">
+              <button class="seg-btn is-active" type="button" data-sess-status="" aria-pressed="true" data-i18n="fltAll">全部</button>
+              <button class="seg-btn" type="button" data-sess-status="running" aria-pressed="false" data-i18n="stRunning">运行中</button>
+              <button class="seg-btn" type="button" data-sess-status="idle" aria-pressed="false" data-i18n="stIdle">空闲</button>
+            </div>
+            <div class="tree-filters">
+              <select id="sessionHostFilter" data-opt-picker="host" aria-label="Filter by host"></select>
+              <select id="sessionAdapterFilter" data-opt-picker="adapter" aria-label="Filter by adapter"></select>
+            </div>
           </div>
-        </div>
-        <input class="field-input" id="sessionSearchInput" type="search" aria-label="Search sessions" data-i18n-placeholder="searchSessions">
-        <div class="segmented small" id="sessionStatusFilter" role="tablist" aria-label="Session status">
-          <button class="seg-btn is-active" type="button" data-sess-status="" data-i18n="fltAll">全部</button>
-          <button class="seg-btn" type="button" data-sess-status="running" data-i18n="stRunning">运行中</button>
-          <button class="seg-btn" type="button" data-sess-status="idle" data-i18n="stIdle">空闲</button>
-        </div>
-        <div class="tree-filters">
-          <select id="sessionHostFilter" data-opt-picker="host" aria-label="Filter by host"></select>
-          <select id="sessionAdapterFilter" data-opt-picker="adapter" aria-label="Filter by adapter"></select>
         </div>
       </div>
       <div id="sessionList"></div>
@@ -1838,7 +1967,11 @@ html[data-theme="dark"] .opt-menu {
           <div id="peekMeta"></div>
         </div>
         <div class="chat-actions">
-          <button class="subtle-btn" id="peekChatBtn" type="button" data-i18n="sendToChat" hidden>发送到对话</button>
+          <button class="subtle-btn" id="copyLatestBtn" type="button" disabled>
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.8"/><path d="M10.5 4V3.5A1.5 1.5 0 0 0 9 2H4a2 2 0 0 0-2 2v5a1.5 1.5 0 0 0 1.5 1.5H4"/></svg>
+            <span data-i18n="copyLatest">复制最新回复</span>
+          </button>
+          <button class="subtle-btn" id="peekChatBtn" type="button" data-i18n="sendToChat" hidden>发送到主对话</button>
           <button class="subtle-btn" id="peekTrackBtn" type="button" data-i18n="trackInChat" hidden>新会话跟踪</button>
           <button class="subtle-btn" id="peekRefreshBtn" type="button" data-i18n="btnRefresh">刷新</button>
           <button class="subtle-btn" id="clearTargetSessionBtn" data-i18n="clearTarget" hidden>清除目标</button>
@@ -2308,7 +2441,8 @@ container holding the app. Specify either width or maxWidth, and either height o
       sessionsTitle: "会话", groupAgent: "按 Agent", groupHost: "按主机",
       searchSessions: "搜索标题、目录或主机…",
       peekReadOnly: "只读",
-      sendToChat: "发送到对话",
+      sendToChat: "发送到主对话", copyLatest: "复制最新回复",
+      sessionFilters: "会话筛选", filtersActive: "已启用筛选",
       trackInChat: "新会话跟踪",
       trackingStarted: "已在新对话中开始跟踪",
       btnUseTarget: "发往此会话",
@@ -2421,7 +2555,8 @@ container holding the app. Specify either width or maxWidth, and either height o
       sessionsTitle: "Sessions", groupAgent: "Agent", groupHost: "Host",
       searchSessions: "Search title, path, or host…",
       peekReadOnly: "Read-only",
-      sendToChat: "Send to chat",
+      sendToChat: "Send to main chat", copyLatest: "Copy latest reply",
+      sessionFilters: "Session filters", filtersActive: "Filters active",
       trackInChat: "Track in chat",
       trackingStarted: "Tracking started in a new chat",
       btnUseTarget: "Reply here",
@@ -2649,10 +2784,26 @@ container holding the app. Specify either width or maxWidth, and either height o
   async function copyText(text, label) {
     try {
       await navigator.clipboard.writeText(text);
-      showToast(label || t("copied"));
     } catch {
-      showToast(state.lang === "zh" ? "复制失败" : "Copy failed");
+      // Embedded hosts can expose selection copying without the async clipboard API.
+      const previous = document.activeElement;
+      const field = document.createElement("textarea");
+      field.className = "clipboard-field";
+      field.value = text;
+      field.readOnly = true;
+      document.body.append(field);
+      try {
+        field.select();
+        if (!document.execCommand("copy")) throw new Error();
+      } catch {
+        showToast(state.lang === "zh" ? "复制失败" : "Copy failed");
+        return;
+      } finally {
+        field.remove();
+        previous?.focus({preventScroll:true});
+      }
     }
+    showToast(label || t("copied"));
   }
 
   function showToast(message) {
@@ -2905,11 +3056,14 @@ container holding the app. Specify either width or maxWidth, and either height o
     $("sessionHostFilter").innerHTML = `<option value="">${esc(t("allHosts"))}</option>` +
       hosts.map((h) => `<option value="${esc(h.name)}">${esc(h.label || h.name)}</option>`).join("");
     $("sessionHostFilter").value = prevFilterHost;
+    state.sessionHostFilter = $("sessionHostFilter").value;
 
     const prevFilterAd = state.sessionAdapterFilter;
     $("sessionAdapterFilter").innerHTML = `<option value="">${esc(t("allAdapters"))}</option>` +
-      adapters.filter((a) => a.supports_sessions).map((a) => `<option value="${esc(a.name)}">${esc(a.label || a.name)}</option>`).join("");
+      adapters.filter(a => a.supports_sessions || hasPet(a))
+        .map(a => `<option value="${esc(a.name)}">${esc(a.label || a.name)}</option>`).join("");
     $("sessionAdapterFilter").value = prevFilterAd;
+    state.sessionAdapterFilter = $("sessionAdapterFilter").value;
 
     const prevDispatchHost = $("dispatchHost").value;
     $("dispatchHost").innerHTML = hosts.filter((h) => h.enabled)
@@ -2952,45 +3106,37 @@ container holding the app. Specify either width or maxWidth, and either height o
   }));
   const color = adapter => colors.get(adapter) || "#ef4444";
   const soulHeart = (adapter, running = false) => `<svg class="soul-heart${running ? " running" : ""}" style="--agent:${color(adapter)}" viewBox="0 0 11 10" width="12" height="11" aria-hidden="true" shape-rendering="crispEdges"><path fill="currentColor" d="M2 0h2v1h1v1h1V1h1V0h2v1h1v1h1v3h-1v1H9v1H8v1H7v1H6v1H5V9H4V8H3V7H2V6H1V5H0V2h1V1h1V0z"/></svg>`;
-  // Each silhouette uses an integer grid. The second path adds the pale markings.
-  const petArt = new Map(Object.entries({
-    codex: [
-      "M4 0h2v1h1V0h2v1H8v1H6v1H4V2H3V1h1z M2 3h2v1h4V3h2v5H9v2H7V9H5v1H3V8H2z M0 5h1v2h2v1H1V7H0z",
-      "M4 7h4v1H4z"],
-    "claude-code": [
-      "M1 1h2v1h1v1h4V2h1V1h2v5h-1v1H9v2H8v1H7V9H5v1H4V8H3V7H2V6H1z M9 8h1V6h2v3h-1v1H9z",
-      "M2 5h2v1h1v1h2V6h1V5h2v2H9v1H7v1H5V8H3V7H2z M10 6h2v1h-2z"],
-    antigravity: [
-      "M0 2h1v1h2v1h1V3h4v1h1V3h2V2h1v3h-2v1h2v1h-2v1H9v1H8v1H7V9H5v1H4V9H3V8H2V7H0V6h2V5H0z",
-      "M6 0h1v1h1v1H7v1H6V2H5V1h1z M4 7h4v1H4z"],
-    pi: [
-      "M2 1h1v1h1v1h3V2h1V1h2v3h1v4h1v2H9V9H7v1H5V9H3v1H0V8h1V4h1z",
-      "M2 7h2v1H2z M8 7h2v1H8z"],
-    hermes: [
-      "M5 1h3v1H7v1H6v1h2v1h1V4h1V3h2v4h-1v1H9v1H8v1H7V9H5v1H4V8H2V7H1V6H0V3h2v1h1v1h1V4h1z",
-      "M0 3h2v1h1v1h1v1H2V5H0z M9 5h1V4h2v2h-1v1H9z"]
-  }));
+  function hasPet(adapter) {
+    return adapter.enabled && $(`pet-${adapter.name}`)?.closest(".pet-sprites");
+  }
+
   function renderPerches(selected) {
+    const pets = state.overview.adapters.filter(hasPet);
+    const roster = pets.map(a => a.name).join(" ");
     const running = new Set(state.overview.sessions.filter(s => s.status === "running").map(s => s.adapter));
-    const markup = state.overview.adapters.filter(a => a.enabled && petArt.has(a.name)).map((a, i) => {
-      const [body, markings] = petArt.get(a.name);
-      const live = running.has(a.name);
-      const status = live ? t("stRunning") : t("stIdle");
-      const title = esc(`${a.label || a.name} · ${status} / ${state.lang === "zh" ? "点击切换" : "Click to switch"}`);
-      return `<button type="button" class="pet${live || selected === a.name ? " lit" : ""}" data-pet="${esc(a.name)}"
-        style="--pet:${color(a.name)};--delay:${-0.63*i}s" aria-pressed="${selected === a.name}" aria-label="${title}" title="${title}">
-        <svg aria-hidden="true" shape-rendering="crispEdges" viewBox="0 0 12 10"><path fill="currentColor" d="${body}"/>
-        <path fill="#fff4db" d="${markings}"/><path fill="#172333" d="M4 5h1v1H4z M7 5h1v1H7z"/></svg></button>`;
-    }).join("");
+    for (const exchange of chat.exchanges) {
+      if (!exchange.record && !exchange.dryRun) running.add(exchange.adapter);
+    }
     for (const perch of document.querySelectorAll(".pet-perch")) {
-      if (perchMarkup.get(perch) === markup) continue;
-      const focused = perch.contains(document.activeElement) && document.activeElement.dataset.pet;
-      perch.innerHTML = markup;
-      perchMarkup.set(perch, markup);
-      if (focused) perch.querySelector(`[data-pet="${CSS.escape(focused)}"]`)?.focus({preventScroll:true});
+      // Keep buttons mounted across routing changes so focus and springs survive a refresh.
+      if (perch.dataset.roster !== roster) {
+        perch.innerHTML = pets.map((a, i) => `<button type="button" class="pet" data-pet="${esc(a.name)}"
+          style="--pet:${color(a.name)};--period:${2.8 + i * .2}s;--delay:${-.63 * i}s">
+          <svg class="pet-body" viewBox="0 0 16 14" shape-rendering="crispEdges" aria-hidden="true"><use href="#pet-${esc(a.name)}"/></svg>
+          <svg class="pet-note" viewBox="0 0 7 8" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M3 0h2v1h2v2H5V2H4v4H3v1H1V6H0V5h1V4h2z"/></svg>
+        </button>`).join("");
+        perch.dataset.roster = roster;
+      }
+      pets.forEach((a, i) => {
+        const button = perch.children[i];
+        const live = running.has(a.name);
+        button.classList.toggle("lit", live);
+        button.setAttribute("aria-pressed", String(selected === a.name));
+        button.title = `${a.label || a.name} · ${t(live ? "stRunning" : "stIdle")}`;
+        button.setAttribute("aria-label", button.title);
+      });
     }
   }
-  const perchMarkup = new WeakMap();
   const pickerSync = new Map();
   let openPicker = null;
   const pickerTitles = {host: "lblHost", adapter: "lblAdapter", mode: "lblSandbox", gpu: "lblGpuPolicy"};
@@ -3169,6 +3315,9 @@ container holding the app. Specify either width or maxWidth, and either height o
   }
 
   function renderSessions() {
+    const filtered = Boolean(state.sessionHostFilter || state.sessionAdapterFilter || state.sessionStatusFilter);
+    $("toggleFiltersBtn").classList.toggle("has-filters", filtered);
+    $("toggleFiltersBtn").querySelector(".filter-active-label").hidden = !filtered;
     const agents = new Map();
     const hosts = new Map();
     const hostLabels = new Map(state.overview.hosts.map(h => [h.name, h.label || h.name]));
@@ -3245,7 +3394,7 @@ container holding the app. Specify either width or maxWidth, and either height o
     }
     function row(s, child = false) {
       const selected = state.activePeek && sessionKey(state.activePeek) === sessionKey(s);
-      return `<button class="session-row${s.status === "running" ? " is-running" : ""}" aria-pressed="${!!selected}" data-session="${esc(sessionKey(s))}" style="--agent:${color(s.adapter)}">
+      return `<button class="session-row${primaryKeys.has(sessionKey(s)) ? " is-primary" : ""}${s.status === "running" ? " is-running" : ""}" aria-pressed="${!!selected}" data-session="${esc(sessionKey(s))}" style="--agent:${color(s.adapter)}">
         ${soulHeart(s.adapter, s.status === "running")}<strong>${child ? "↳ " : ""}${esc((child && s.metadata?.agent_nickname) || s.title || s.session_id)}</strong>
         <span class="row-meta">${sourceBadge(s)}<span>${esc(hostLabels.get(s.host) || s.host)} · ${esc(repoLabel(s.cwd))}</span> · <time>${esc(formatRelative(s.updated_at))}</time></span></button>` + disclosure(sessionKey(s), children.get(sessionKey(s)));
     }
@@ -3291,6 +3440,15 @@ container holding the app. Specify either width or maxWidth, and either height o
     return typeof body?.text === "string" ? body.text : "";
   }
 
+  function latestReply() {
+    const exchange = chat.exchanges.findLast(x => !x.dryRun && x.record?.status === "completed" && x.record.output?.trim());
+    if (exchange) return exchange.record.output;
+    const turn = chat.turns.findLast(item =>
+      ["agent_message", "assistant_message", "agent_summary", "assistant", "model"].includes(item.type) ||
+      ["assistant", "agent", "model"].includes(item.role));
+    return turn ? turnText(turn) : "";
+  }
+
   function renderChat() {
     const session = state.activePeek;
     const host = $("dispatchHost").value;
@@ -3304,6 +3462,7 @@ container holding the app. Specify either width or maxWidth, and either height o
     $("peekMeta").innerHTML = [`<span>${adapter ? soulHeart(adapter) : ""} ${esc(adapter || "—")}</span>`,
       `<span>${esc(host || "—")}</span>`, `<code title="${esc(cwd)}">${esc(cwd || "—")}</code>`,
       statusBadge(session?.status || "idle")].join("");
+    $("copyLatestBtn").disabled = !latestReply();
     $("peekRefreshBtn").hidden = !session;
     $("clearTargetSessionBtn").hidden = !$("dispatchTargetSession").value;
     if (!session) {
@@ -3570,6 +3729,11 @@ container holding the app. Specify either width or maxWidth, and either height o
     const request = ++peekRequest;
     const key = sessionKey({host, adapter, session_id: sessionId});
     const session = state.overview.sessions.find(s => sessionKey(s) === key) || {host, adapter, session_id: sessionId, cwd: $("dispatchCwd").value};
+    if (!background && (!state.activePeek || sessionKey(state.activePeek) !== key)) {
+      stream.classList.remove("is-entering");
+      void stream.offsetWidth;
+      stream.classList.add("is-entering");
+    }
     state.activePeek = session;
     if (!sessionChats.has(key)) sessionChats.set(key, conversation());
     chat = sessionChats.get(key);
@@ -3759,6 +3923,11 @@ container holding the app. Specify either width or maxWidth, and either height o
     });
 
     // 会话过滤与卡片动作 / Session filters & actions
+    $("toggleFiltersBtn").addEventListener("click", () => {
+      const tray = $("sessionFilterTray");
+      tray.inert = !tray.inert;
+      $("toggleFiltersBtn").setAttribute("aria-expanded", String(!tray.inert));
+    });
     $("sessionHostFilter").addEventListener("change", (ev) => {
       state.sessionHostFilter = ev.target.value;
       state.selectedHost = ev.target.value;
@@ -3789,6 +3958,7 @@ container holding the app. Specify either width or maxWidth, and either height o
       state.sessionStatusFilter = btn.dataset.sessStatus;
       document.querySelectorAll("#sessionStatusFilter .seg-btn").forEach((b) => {
         b.classList.toggle("is-active", b === btn);
+        b.setAttribute("aria-pressed", String(b === btn));
       });
       renderSessions();
     });
@@ -3825,18 +3995,36 @@ container holding the app. Specify either width or maxWidth, and either height o
       for (const id of ["dispatchPrompt","reviewQuestion","reviewDiff"]) $(id).value = "";
       $(state.composerMode === "dispatch" ? "dispatchPrompt" : "reviewQuestion").focus();
     });
+    const hopTimers = new WeakMap();
     for (const perch of document.querySelectorAll(".pet-perch")) {
       perch.addEventListener("click", ev => {
         const pet = ev.target.closest("[data-pet]");
         if (!pet) return;
+        const agent = pet.dataset.pet;
         const select = $("dispatchAdapter");
-        if (select.value !== pet.dataset.pet) {
-          select.value = pet.dataset.pet;
+        if (select.value !== agent) {
+          select.value = agent;
           select.dispatchEvent(new Event("change"));
+        }
+        pet.classList.remove("is-hopping");
+        void pet.offsetWidth;
+        pet.classList.add("is-hopping");
+        clearTimeout(hopTimers.get(pet));
+        hopTimers.set(pet, setTimeout(() => pet.classList.remove("is-hopping"), 420));
+        if (matchMedia("(width < 760px)").matches) {
+          setPickerValue("sessionAdapterFilter", agent);
+          state.sessionAdapterFilter = agent;
+          renderSessions();
+          const label = select.selectedOptions[0].textContent;
+          showToast(state.lang === "zh" ? `已选择 ${label}` : `Selected ${label}`);
         }
       });
     }
     $("gpuVialStrip").addEventListener("click", () => setView("nodes"));
+    $("copyLatestBtn").addEventListener("click", () => {
+      const reply = latestReply();
+      if (reply) copyText(reply);
+    });
     $("peekRefreshBtn").addEventListener("click", () => {
       const s = state.activePeek;
       if (s) openPeek(s.host, s.adapter, s.session_id);
