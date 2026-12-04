@@ -97,6 +97,34 @@ class CodexTests(unittest.TestCase):
         self.assertEqual([item.status for item in sessions], ["running", "idle"])
         self.assertEqual(self.database.read_bytes(), before)
 
+    def test_guardian_reviews_excluded_even_with_index_entries(self):
+        sources = {
+            "review": '{"subagent":{"other":"guardian"}}',
+            "legacy-review": "internal-guardian",
+            "child-review": '{"subagent":{"other":"guardian","parent_thread_id":"thread-1"}}',
+            "real-child": '{"subagent":{"thread_spawn":{"parent_thread_id":"guardian-parent"}}}',
+        }
+        with sqlite3.connect(self.database) as db:
+            db.execute("ALTER TABLE threads ADD COLUMN source TEXT")
+            db.executemany("INSERT INTO threads (thread_id, source) VALUES (?, ?)", sources.items())
+        with (self.codex / "session_index.jsonl").open("a") as index:
+            for key in sources:
+                index.write(json.dumps({"id": key}) + "\n")
+        sessions = self.driver.list_sessions(self.transport, "node")
+        self.assertEqual({s.session_id for s in sessions}, {"thread-1", "idle", "real-child"})
+        self.assertTrue(self.driver.peek(self.transport, "node", "review")["found"])
+
+    def test_codex_app_visibility_and_priority_over_exec_flood(self):
+        with sqlite3.connect(self.database) as db:
+            db.execute("ALTER TABLE threads ADD COLUMN source TEXT")
+            db.execute("UPDATE threads SET source = 'vscode' WHERE thread_id = 'idle'")
+            db.executemany("INSERT INTO threads (thread_id, updated_at_ms, source) VALUES (?, ?, 'exec')",
+                           [("exec-" + str(i), 1800000000000 + i) for i in range(20)])
+        app, cli = self.driver.list_sessions(self.transport, "node", limit=2)
+        self.assertEqual([app.session_id, cli.session_id], ["idle", "exec-19"])
+        self.assertEqual(app.metadata, {"in_codex_app": True, "codex_source": "app"})
+        self.assertEqual(cli.metadata, {"in_codex_app": False, "codex_source": "cli"})
+
     def test_recent_subagents_do_not_displace_parents(self):
         db = sqlite3.connect(self.database)
         with db:
@@ -116,6 +144,7 @@ class CodexTests(unittest.TestCase):
         self.assertEqual([s.session_id for s in sessions], ["thread-1", "idle", "child-19", "child-18"])
         self.assertEqual(sessions[2].title, "Hilbert")
         self.assertEqual(sessions[2].metadata, {
+            "in_codex_app": False, "codex_source": "subagent",
             "is_subagent": True, "parent_session_id": "thread-1", "agent_nickname": "Hilbert", "agent_role": "reviewer",
         })
         with (self.codex / "session_index.jsonl").open("a") as index:

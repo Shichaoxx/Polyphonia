@@ -62,6 +62,21 @@ def parent_id(source):
             pending.extend(node)
     return None
 
+def codex_source(source):
+    if source in ("vscode", "desktop", "app"):
+        return "app"
+    if source in ("exec", "cli"):
+        return "cli"
+    return source or ""
+
+def is_guardian(source):
+    if not isinstance(source, str) or "guardian" not in source.lower():
+        return False
+    if parent_id(source) is None:
+        return True
+    subagent = json.loads(source).get("subagent")
+    return isinstance(subagent, dict) and subagent.get("other") == "guardian"
+
 def rows(session_id=None, limit=None, database_ids=None):
     if not database.is_file() or database.is_symlink():
         return []
@@ -82,11 +97,17 @@ def rows(session_id=None, limit=None, database_ids=None):
         where = " WHERE COALESCE(archived, 0) = 0" if "archived" in columns else " WHERE 1"
         order = [key + " DESC" for key in ("updated_at_ms", "updated_at") if key in columns]
         order.append(id_column)
-        recent = " ORDER BY " + ", ".join(order) + " LIMIT ?"
-        roots = query + where
+        root_order = list(order)
         if "source" in columns:
             db.create_function("parent_id", 1, parent_id)
+            db.create_function("is_guardian", 1, is_guardian)
+            db.create_function("codex_source", 1, codex_source)
+            where += " AND NOT is_guardian(source)"
+            root_order.insert(0, "(codex_source(source) = 'app') DESC")
+        roots = query + where
+        if "source" in columns:
             roots += " AND parent_id(source) IS NULL"
+        recent = " ORDER BY " + ", ".join(root_order) + " LIMIT ?"
         result = [dict(row) for row in db.execute(roots + recent, (limit,))]
         if database_ids is not None and sum(1 for row in result if valid_id(row["session_id"])) < limit:
             database_ids.update(row[0] for row in db.execute(
@@ -204,7 +225,8 @@ def session_info(session_id, row, names):
     parent = parent_id(row.get("source"))
     nickname = (row.get("agent_nickname") or "").strip()
     role = (row.get("agent_role") or "").strip()
-    metadata = {}
+    source = "subagent" if parent else codex_source(row.get("source"))
+    metadata = {"codex_source": source, "in_codex_app": source == "app"}
     if parent:
         metadata.update(is_subagent=True, parent_session_id=parent)
         if nickname:
@@ -312,13 +334,15 @@ def main():
                 names.items(), key=lambda pair: timestamp(pair[1].get("updated_at")) or 0, reverse=True,
             )
             for key, info in extra:
-                if key not in database_ids and valid_id(key):
+                if key not in database_ids and valid_id(key) and not is_guardian(info.get("source")):
                     entries.append(session_info(key, info, names))
                     remaining -= 1
                     if remaining == 0:
                         break
         entries.sort(key=lambda entry: entry["updated_at"] or "", reverse=True)
-        return sorted(entries, key=lambda entry: bool(entry["metadata"].get("is_subagent")))
+        return sorted(entries, key=lambda entry: (
+            bool(entry["metadata"].get("is_subagent")), not entry["metadata"]["in_codex_app"],
+        ))
     row = next(iter(rows(session_id)), {})
     info = session_info(session_id, row, names)
     path = pathlib.Path(info["rollout_path"]) if info["rollout_path"] else None

@@ -1671,6 +1671,15 @@ html[data-theme="dark"] .opt-menu {
 .session-history .session-row strong { color:var(--ink-secondary); font-weight:500; }
 .row-meta { gap:4px; }
 .row-meta span { padding:0; background:transparent; }
+.row-meta .source-pill {
+  flex:none; padding:1px 5px; border:1px solid var(--border); border-radius:999px;
+  background:var(--bg-subtle); color:var(--ink-secondary); font:600 9px/1.2 var(--font-sans);
+}
+.row-meta .source-pill.is-app {
+  background:color-mix(in srgb, #10b981 14%, transparent);
+  border-color:color-mix(in srgb, #10b981 32%, transparent);
+  color:color-mix(in srgb, var(--ink) 70%, #10b981);
+}
 .session-row.is-running, .session-row[aria-pressed=true] {
   --edge:color-mix(in srgb,var(--agent) 50%,#fb923c);
   border-color:color-mix(in srgb,var(--edge) 27%,var(--border));

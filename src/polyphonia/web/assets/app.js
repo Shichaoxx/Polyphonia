@@ -878,7 +878,9 @@
   const expandedSubagents = new Set();
 
   const expandedHistory = new Set();
-  function primaryCandidate(s) {
+  function primaryCandidate(s, primaryCount) {
+    if (s.adapter === "codex") return s.status === "running" || s.metadata?.in_codex_app === true;
+    if (primaryCount >= 6) return false;
     const title = (s.title || "").trim();
     return s.status === "running" || (title && !title.startsWith("[POLYPHONIA GUARDRAILS]") && [...title].length <= 72);
   }
@@ -906,7 +908,7 @@
         if (!agents.has(s.adapter)) agents.set(s.adapter, {roots: [], orphans: [], primary: [], primaryCount: 0, count: 0});
         const section = agents.get(s.adapter);
         section.count++;
-        if (query || (section.primaryCount < 6 && primaryCandidate(s))) {
+        if (query || primaryCandidate(s, section.primaryCount)) {
           primaryKeys.add(sessionKey(s));
           section.primaryCount++;
         }
@@ -948,11 +950,21 @@
         <summary><span>${esc(label)}</span>${orphan ? `<small>${count}</small>` : ""}</summary>
         ${sessions.map(s => row(s, true)).join("")}</details>`;
     }
+    function sourceBadge(s) {
+      if (s.adapter !== "codex") return "";
+      if (s.metadata?.in_codex_app === true) {
+        return '<span class="source-pill is-app" title="在 Codex 桌面端可见 / Visible in Codex App">App</span>';
+      }
+      if (s.metadata?.codex_source === "cli") {
+        return '<span class="source-pill" title="仅后台 CLI，Codex 桌面端不显示 / CLI-only, hidden in Codex App">CLI</span>';
+      }
+      return "";
+    }
     function row(s, child = false) {
       const selected = state.activePeek && sessionKey(state.activePeek) === sessionKey(s);
       return `<button class="session-row${s.status === "running" ? " is-running" : ""}" aria-pressed="${!!selected}" data-session="${esc(sessionKey(s))}" style="--agent:${color(s.adapter)}">
         ${soulHeart(s.adapter, s.status === "running")}<strong>${child ? "↳ " : ""}${esc((child && s.metadata?.agent_nickname) || s.title || s.session_id)}</strong>
-        <span class="row-meta"><span>${esc(hostLabels.get(s.host) || s.host)} · ${esc(repoLabel(s.cwd))}</span> · <time>${esc(formatRelative(s.updated_at))}</time></span></button>` + disclosure(sessionKey(s), children.get(sessionKey(s)));
+        <span class="row-meta">${sourceBadge(s)}<span>${esc(hostLabels.get(s.host) || s.host)} · ${esc(repoLabel(s.cwd))}</span> · <time>${esc(formatRelative(s.updated_at))}</time></span></button>` + disclosure(sessionKey(s), children.get(sessionKey(s)));
     }
     const sectionBody = (section, key) => section.roots.map(s => row(s)).join("") + disclosure(key, section.orphans, true);
     const sections = state.groupBy === "agent" ? Array.from(agents, ([adapter, section]) => {
@@ -960,7 +972,9 @@
       const label = state.overview.adapters.find(a => a.name === adapter)?.label || adapter;
       const primary = section.primary.map(s => row(s, !!s.metadata?.is_subagent)).join("");
       const count = section.count - section.primaryCount;
-      const caption = state.lang === "zh" ? "一次性派单与更早会话" : "One-shot &amp; older";
+      const caption = adapter === "codex"
+        ? (state.lang === "zh" ? "仅后台 / 一次性派单" : "CLI &amp; hidden in App")
+        : (state.lang === "zh" ? "一次性派单与更早会话" : "One-shot &amp; older");
       const history = count ? `<details class="session-history" data-history="${esc(key)}" ${expandedHistory.has(key) ? "open" : ""}>
         <summary>${caption} (${count})</summary>${sectionBody(section, key)}</details>` : "";
       return group(key, label, primary + history, section.count, soulHeart(adapter));
