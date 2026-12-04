@@ -1659,6 +1659,75 @@ html[data-theme="dark"] .opt-menu {
     to { opacity: 1; transform: translateY(0) scale(1); }
   }
 }
+
+/* Compact session rail */
+.cockpit-sidebar { padding:12px; }
+.sidebar-topbar { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:6px; align-items:center; }
+.sidebar-topbar .node-summary { justify-content:flex-start; min-width:0; gap:5px; margin:0; padding:4px 8px; }
+.sidebar-topbar .new-chat { width:auto; gap:3px; padding:5px 8px; font-size:12px; }
+.tree-tools { margin-top:8px; padding:7px 0 4px; }
+.session-heading, .tree-tools input { margin-bottom:4px; }
+.tree-tools input { height:27px; padding:3px 9px; font-size:12px; }
+.tree-filters { gap:4px; margin-top:4px; }
+.tree-filters .opt-trigger { height:24px; font-size:11px; }
+#sessionStatusFilter .seg-btn { padding-block:2px; }
+#sessionList .session-history { margin:3px 0 6px; border:0; padding:0; }
+#sessionList .session-history > summary { color:var(--ink-secondary); font:11px/1.4 var(--font-sans); }
+#sessionList .session-history > summary::before { content:"▸"; }
+.session-row strong { color:var(--ink); font-weight:620; }
+.session-history .session-row strong { color:var(--ink-secondary); font-weight:500; }
+.row-meta { gap:4px; }
+.row-meta span { padding:0; background:transparent; }
+.session-row.is-running, .session-row[aria-pressed=true] {
+  --edge:color-mix(in srgb,var(--agent) 50%,#fb923c);
+  border-color:color-mix(in srgb,var(--edge) 27%,var(--border));
+  background:linear-gradient(105deg,color-mix(in srgb,var(--edge) 8%,var(--bg-elevated)),var(--bg-elevated) 80%);
+  box-shadow:var(--specular),var(--shadow-sm);
+}
+.session-row.is-running { animation:session-breathe 3.8s ease-in-out infinite alternate; }
+@keyframes session-breathe {
+  to { box-shadow:var(--specular),0 0 8px color-mix(in srgb,var(--edge) 19%,transparent); }
+}
+
+/* The same spectrum paints the hairline and its diffuse reflection. */
+.cockpit-chat { background-image:radial-gradient(ellipse 80% 170px at 40% 0%,#fb923c12,transparent); }
+.composer-dock { padding-top:34px; }
+#dispatchForm {
+  position:relative;
+  --rim:linear-gradient(90deg, transparent,#fb923c 12%,#f43f5e 46%,#8b5cf6 74%,transparent);
+}
+#dispatchForm::before, #dispatchForm::after {
+  content:""; position:absolute; inset:-1px 12px auto; pointer-events:none;
+  height:1.5px; background:var(--rim); opacity:.78;
+}
+#dispatchForm::after { top:1px; height:6px; filter:blur(5px); opacity:.30; }
+#dispatchForm:is(:focus-within,.is-waiting)::before { opacity:1; }
+#dispatchForm:is(:focus-within,.is-waiting)::after { opacity:.74; }
+.cockpit-chat:has(#dispatchForm:is(:focus-within,.is-waiting)) {
+  background-image:radial-gradient(ellipse 80% 170px at 40% 0%,#fb923c21,transparent);
+}
+.pet-perch { display:flex; align-items:flex-end; gap:2px; pointer-events:auto; }
+.dock-perch { position:absolute; bottom:100%; right:18px; z-index:1; }
+.mini-perch { display:none; }
+.pet {
+  position:relative; display:grid; place-items:end center; width:28px; height:28px;
+  padding:0; color:var(--pet); border:0; background:transparent; cursor:pointer;
+}
+.pet svg { width:24px; height:20px; filter:drop-shadow(0 1px 0 #18233255); }
+.pet.lit svg, .pet:hover svg { filter:drop-shadow(0 0 3px color-mix(in srgb,var(--pet) 60%,transparent)); }
+.pet.lit::after { content:"✦"; position:absolute; top:-3px; right:3px; font:10px/1 monospace; color:var(--pet); }
+.pet:focus-visible { outline:2px solid var(--pet); outline-offset:1px; border-radius:4px; }
+@media (width < 760px) {
+  #viewDeck:not(.is-narrow-chat) .mini-perch:not(:empty) { display:flex; padding-left:9px; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  #dispatchForm::before, #dispatchForm::after { transition:opacity .32s ease; }
+  .pet svg, .pet.lit::after { animation:pet-idle 3.2s ease-in-out var(--delay) infinite; }
+  @keyframes pet-idle { 50% { transform:translateY(-2px); } }
+}
+@media (prefers-reduced-motion:reduce) {
+  .session-row.is-running { animation:none; }
+}
 </style>
 </head>
 <body>
@@ -1726,8 +1795,11 @@ html[data-theme="dark"] .opt-menu {
 
   <main id="viewDeck">
     <aside class="cockpit-sidebar" id="railPanel" aria-label="Sessions">
-      <button class="new-chat" id="newChatBtn" type="button"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span data-i18n="newChat">新建会话</span></button>
-      <button class="node-summary" id="gpuVialStrip" type="button" aria-controls="viewNodes"><span id="nodeSummary"></span><span class="vial-bank"></span></button>
+      <div class="pet-perch mini-perch"></div>
+      <div class="sidebar-topbar">
+        <button class="node-summary" id="gpuVialStrip" type="button" aria-controls="viewNodes"><span id="nodeSummary"></span><span class="vial-bank"></span></button>
+        <button class="new-chat" id="newChatBtn" type="button"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span data-i18n="newChat">新建</span></button>
+      </div>
       <div class="tree-tools">
         <div class="session-heading">
           <h2 id="sessionsTitle" data-i18n="sessionsTitle">会话</h2>
@@ -1770,6 +1842,7 @@ html[data-theme="dark"] .opt-menu {
       </div>
       <div class="composer-dock">
         <form class="composer-form" id="dispatchForm">
+          <div class="pet-perch dock-perch"></div>
           <div class="routing">
             <label class="field">
               <span class="field-label" data-i18n="lblAdapter">适配器</span>
@@ -2206,7 +2279,7 @@ container holding the app. Specify either width or maxWidth, and either height o
   // 双语词典（简洁工具化用语，默认中文）/ Bilingual UI dictionary (concise tool copy)
   const I18N = {
     zh: {
-      navDeck: "对话", navNodes: "节点", newChat: "新建会话", advanced: "高级", backSessions: "← 会话", clearTarget: "清除目标", newSession: "新建外部 Agent 会话", welcome: "选择 Agent，开始对话", you: "你",
+      navDeck: "对话", navNodes: "节点", newChat: "新建", advanced: "高级", backSessions: "← 会话", clearTarget: "清除目标", newSession: "新建外部 Agent 会话", welcome: "选择 Agent，开始对话", you: "你",
       navLedger: "记录",
       navConnect: "接入",
       btnRefresh: "刷新",
@@ -2319,7 +2392,7 @@ container holding the app. Specify either width or maxWidth, and either height o
       },
     },
     en: {
-      navDeck: "Chat", navNodes: "Nodes", newChat: "New chat", advanced: "Advanced", backSessions: "← Sessions", clearTarget: "Clear target", newSession: "New Agent Session", welcome: "Choose an agent to begin", you: "You",
+      navDeck: "Chat", navNodes: "Nodes", newChat: "New", advanced: "Advanced", backSessions: "← Sessions", clearTarget: "Clear target", newSession: "New Agent Session", welcome: "Choose an agent to begin", you: "You",
       navLedger: "History",
       navConnect: "Connect",
       btnRefresh: "Refresh",
@@ -2870,6 +2943,45 @@ container holding the app. Specify either width or maxWidth, and either height o
   }));
   const color = adapter => colors.get(adapter) || "#ef4444";
   const soulHeart = (adapter, running = false) => `<svg class="soul-heart${running ? " running" : ""}" style="--agent:${color(adapter)}" viewBox="0 0 11 10" width="12" height="11" aria-hidden="true" shape-rendering="crispEdges"><path fill="currentColor" d="M2 0h2v1h1v1h1V1h1V0h2v1h1v1h1v3h-1v1H9v1H8v1H7v1H6v1H5V9H4V8H3V7H2V6H1V5H0V2h1V1h1V0z"/></svg>`;
+  // Each silhouette uses an integer grid. The second path adds the pale markings.
+  const petArt = new Map(Object.entries({
+    codex: [
+      "M4 0h2v1h1V0h2v1H8v1H6v1H4V2H3V1h1z M2 3h2v1h4V3h2v5H9v2H7V9H5v1H3V8H2z M0 5h1v2h2v1H1V7H0z",
+      "M4 7h4v1H4z"],
+    "claude-code": [
+      "M1 1h2v1h1v1h4V2h1V1h2v5h-1v1H9v2H8v1H7V9H5v1H4V8H3V7H2V6H1z M9 8h1V6h2v3h-1v1H9z",
+      "M2 5h2v1h1v1h2V6h1V5h2v2H9v1H7v1H5V8H3V7H2z M10 6h2v1h-2z"],
+    antigravity: [
+      "M0 2h1v1h2v1h1V3h4v1h1V3h2V2h1v3h-2v1h2v1h-2v1H9v1H8v1H7V9H5v1H4V9H3V8H2V7H0V6h2V5H0z",
+      "M6 0h1v1h1v1H7v1H6V2H5V1h1z M4 7h4v1H4z"],
+    pi: [
+      "M2 1h1v1h1v1h3V2h1V1h2v3h1v4h1v2H9V9H7v1H5V9H3v1H0V8h1V4h1z",
+      "M2 7h2v1H2z M8 7h2v1H8z"],
+    hermes: [
+      "M5 1h3v1H7v1H6v1h2v1h1V4h1V3h2v4h-1v1H9v1H8v1H7V9H5v1H4V8H2V7H1V6H0V3h2v1h1v1h1V4h1z",
+      "M0 3h2v1h1v1h1v1H2V5H0z M9 5h1V4h2v2h-1v1H9z"]
+  }));
+  function renderPerches(selected) {
+    const running = new Set(state.overview.sessions.filter(s => s.status === "running").map(s => s.adapter));
+    const markup = state.overview.adapters.filter(a => a.enabled && petArt.has(a.name)).map((a, i) => {
+      const [body, markings] = petArt.get(a.name);
+      const live = running.has(a.name);
+      const status = live ? t("stRunning") : t("stIdle");
+      const title = esc(`${a.label || a.name} · ${status} / ${state.lang === "zh" ? "点击切换" : "Click to switch"}`);
+      return `<button type="button" class="pet${live || selected === a.name ? " lit" : ""}" data-pet="${esc(a.name)}"
+        style="--pet:${color(a.name)};--delay:${-0.63*i}s" aria-pressed="${selected === a.name}" aria-label="${title}" title="${title}">
+        <svg aria-hidden="true" shape-rendering="crispEdges" viewBox="0 0 12 10"><path fill="currentColor" d="${body}"/>
+        <path fill="#fff4db" d="${markings}"/><path fill="#172333" d="M4 5h1v1H4z M7 5h1v1H7z"/></svg></button>`;
+    }).join("");
+    for (const perch of document.querySelectorAll(".pet-perch")) {
+      if (perchMarkup.get(perch) === markup) continue;
+      const focused = perch.contains(document.activeElement) && document.activeElement.dataset.pet;
+      perch.innerHTML = markup;
+      perchMarkup.set(perch, markup);
+      if (focused) perch.querySelector(`[data-pet="${CSS.escape(focused)}"]`)?.focus({preventScroll:true});
+    }
+  }
+  const perchMarkup = new WeakMap();
   const pickerSync = new Map();
   let openPicker = null;
   const pickerTitles = {host: "lblHost", adapter: "lblAdapter", mode: "lblSandbox", gpu: "lblGpuPolicy"};
@@ -3039,6 +3151,12 @@ container holding the app. Specify either width or maxWidth, and either height o
   const collapsed = new Set();
   const expandedSubagents = new Set();
 
+  const expandedHistory = new Set();
+  function primaryCandidate(s) {
+    const title = (s.title || "").trim();
+    return s.status === "running" || (title && !title.startsWith("[POLYPHONIA GUARDRAILS]") && [...title].length <= 72);
+  }
+
   function renderSessions() {
     const agents = new Map();
     const hosts = new Map();
@@ -3056,18 +3174,30 @@ container holding the app. Specify either width or maxWidth, and either height o
     const children = new Map();
     const timestamp = s => Date.parse(s.updated_at) || 0;
     const recent = Array.from(visible.values()).sort((a, b) => timestamp(b) - timestamp(a));
-    for (const s of recent) {
-      let section;
-      if (state.groupBy === "agent") {
-        if (!agents.has(s.adapter)) agents.set(s.adapter, {roots: [], orphans: [], count: 0});
-        section = agents.get(s.adapter);
+    const primaryKeys = new Set();
+    if (state.groupBy === "agent") {
+      for (const s of recent) {
+        if (!agents.has(s.adapter)) agents.set(s.adapter, {roots: [], orphans: [], primary: [], primaryCount: 0, count: 0});
+        const section = agents.get(s.adapter);
         section.count++;
+        if (query || (section.primaryCount < 6 && primaryCandidate(s))) {
+          primaryKeys.add(sessionKey(s));
+          section.primaryCount++;
+        }
       }
+    }
+    for (const s of recent) {
+      const primary = primaryKeys.has(sessionKey(s));
+      let section = agents.get(s.adapter);
       const parentId = s.metadata?.parent_session_id;
       const parentKey = sessionKey({...s, session_id: parentId});
-      if (parentId && visible.has(parentKey)) {
+      if (parentId && visible.has(parentKey) && primaryKeys.has(parentKey) === primary && !query) {
         if (!children.has(parentKey)) children.set(parentKey, []);
         children.get(parentKey).push(s);
+        continue;
+      }
+      if (primary) {
+        section.primary.push(s);
         continue;
       }
       if (state.groupBy === "host") {
@@ -3086,22 +3216,28 @@ container holding the app. Specify either width or maxWidth, and either height o
       const count = sessions.length;
       const label = orphan ? (state.lang === "zh" ? "其他子 Agent" : "Other subagents") :
         (state.lang === "zh" ? `${count} 个子 Agent` : `${count} subagent${count === 1 ? "" : "s"}`);
-      const open = expandedSubagents.has(key) || query;
-      return `<details class="subagents" data-subagents="${esc(key)}" ${open ? "open" : ""}>
+      const prominent = primaryKeys.has(key);
+      const open = query || (prominent ? !collapsed.has(key) : expandedSubagents.has(key));
+      return `<details class="subagents" ${prominent ? "data-group" : "data-subagents"}="${esc(key)}" ${open ? "open" : ""}>
         <summary><span>${esc(label)}</span>${orphan ? `<small>${count}</small>` : ""}</summary>
         ${sessions.map(s => row(s, true)).join("")}</details>`;
     }
     function row(s, child = false) {
       const selected = state.activePeek && sessionKey(state.activePeek) === sessionKey(s);
-      return `<button class="session-row" aria-pressed="${!!selected}" data-session="${esc(sessionKey(s))}" style="--agent:${color(s.adapter)}">
+      return `<button class="session-row${s.status === "running" ? " is-running" : ""}" aria-pressed="${!!selected}" data-session="${esc(sessionKey(s))}" style="--agent:${color(s.adapter)}">
         ${soulHeart(s.adapter, s.status === "running")}<strong>${child ? "↳ " : ""}${esc((child && s.metadata?.agent_nickname) || s.title || s.session_id)}</strong>
-        <span class="row-meta"><span>${esc(hostLabels.get(s.host) || s.host)} · ${esc(repoLabel(s.cwd))}</span><time>${esc(formatRelative(s.updated_at))}</time></span></button>` + disclosure(sessionKey(s), children.get(sessionKey(s)));
+        <span class="row-meta"><span>${esc(hostLabels.get(s.host) || s.host)} · ${esc(repoLabel(s.cwd))}</span> · <time>${esc(formatRelative(s.updated_at))}</time></span></button>` + disclosure(sessionKey(s), children.get(sessionKey(s)));
     }
     const sectionBody = (section, key) => section.roots.map(s => row(s)).join("") + disclosure(key, section.orphans, true);
     const sections = state.groupBy === "agent" ? Array.from(agents, ([adapter, section]) => {
       const key = JSON.stringify(["agent", adapter]);
       const label = state.overview.adapters.find(a => a.name === adapter)?.label || adapter;
-      return group(key, label, sectionBody(section, key), section.count, soulHeart(adapter));
+      const primary = section.primary.map(s => row(s, !!s.metadata?.is_subagent)).join("");
+      const count = section.count - section.primaryCount;
+      const caption = state.lang === "zh" ? "一次性派单与更早会话" : "One-shot &amp; older";
+      const history = count ? `<details class="session-history" data-history="${esc(key)}" ${expandedHistory.has(key) ? "open" : ""}>
+        <summary>${caption} (${count})</summary>${sectionBody(section, key)}</details>` : "";
+      return group(key, label, primary + history, section.count, soulHeart(adapter));
     }) : Array.from(hosts, ([host, dirs]) => {
       const projects = Array.from(dirs, ([cwd, section]) => {
         const key = JSON.stringify(["folder", host, cwd]);
@@ -3137,6 +3273,8 @@ container holding the app. Specify either width or maxWidth, and either height o
     const host = $("dispatchHost").value;
     const adapter = $("dispatchAdapter").value;
     const cwd = $("dispatchCwd").value;
+    renderPerches(adapter);
+    $("dispatchForm").classList.toggle("is-waiting", chat.exchanges.some(x => !x.record));
     const title = session?.title || session?.session_id || t("newSession");
     $("peekTitle").textContent = title;
     document.querySelector(".cockpit-chat").style.setProperty("--agent", color(adapter));
@@ -3642,6 +3780,11 @@ container holding the app. Specify either width or maxWidth, and either height o
     $("sessionList").addEventListener("toggle", ev => {
       const group = ev.target;
       if (!group.isConnected) return;
+      if (group.dataset.history) {
+        if (group.open) expandedHistory.add(group.dataset.history);
+        else expandedHistory.delete(group.dataset.history);
+        return;
+      }
       if (group.dataset.subagents) {
         if (!state.sessionSearch.trim()) {
           if (group.open) expandedSubagents.add(group.dataset.subagents);
@@ -3649,7 +3792,7 @@ container holding the app. Specify either width or maxWidth, and either height o
         }
         return;
       }
-      if (!group.dataset.group) return;
+      if (!group.dataset.group || state.sessionSearch.trim()) return;
       if (group.open) collapsed.delete(group.dataset.group);
       else collapsed.add(group.dataset.group);
     }, true);
@@ -3659,6 +3802,17 @@ container holding the app. Specify either width or maxWidth, and either height o
       for (const id of ["dispatchPrompt","reviewQuestion","reviewDiff"]) $(id).value = "";
       $(state.composerMode === "dispatch" ? "dispatchPrompt" : "reviewQuestion").focus();
     });
+    for (const perch of document.querySelectorAll(".pet-perch")) {
+      perch.addEventListener("click", ev => {
+        const pet = ev.target.closest("[data-pet]");
+        if (!pet) return;
+        const select = $("dispatchAdapter");
+        if (select.value !== pet.dataset.pet) {
+          select.value = pet.dataset.pet;
+          select.dispatchEvent(new Event("change"));
+        }
+      });
+    }
     $("gpuVialStrip").addEventListener("click", () => setView("nodes"));
     $("peekRefreshBtn").addEventListener("click", () => {
       const s = state.activePeek;

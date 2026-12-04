@@ -5,7 +5,7 @@
   // 双语词典（简洁工具化用语，默认中文）/ Bilingual UI dictionary (concise tool copy)
   const I18N = {
     zh: {
-      navDeck: "对话", navNodes: "节点", newChat: "新建会话", advanced: "高级", backSessions: "← 会话", clearTarget: "清除目标", newSession: "新建外部 Agent 会话", welcome: "选择 Agent，开始对话", you: "你",
+      navDeck: "对话", navNodes: "节点", newChat: "新建", advanced: "高级", backSessions: "← 会话", clearTarget: "清除目标", newSession: "新建外部 Agent 会话", welcome: "选择 Agent，开始对话", you: "你",
       navLedger: "记录",
       navConnect: "接入",
       btnRefresh: "刷新",
@@ -118,7 +118,7 @@
       },
     },
     en: {
-      navDeck: "Chat", navNodes: "Nodes", newChat: "New chat", advanced: "Advanced", backSessions: "← Sessions", clearTarget: "Clear target", newSession: "New Agent Session", welcome: "Choose an agent to begin", you: "You",
+      navDeck: "Chat", navNodes: "Nodes", newChat: "New", advanced: "Advanced", backSessions: "← Sessions", clearTarget: "Clear target", newSession: "New Agent Session", welcome: "Choose an agent to begin", you: "You",
       navLedger: "History",
       navConnect: "Connect",
       btnRefresh: "Refresh",
@@ -669,6 +669,45 @@
   }));
   const color = adapter => colors.get(adapter) || "#ef4444";
   const soulHeart = (adapter, running = false) => `<svg class="soul-heart${running ? " running" : ""}" style="--agent:${color(adapter)}" viewBox="0 0 11 10" width="12" height="11" aria-hidden="true" shape-rendering="crispEdges"><path fill="currentColor" d="M2 0h2v1h1v1h1V1h1V0h2v1h1v1h1v3h-1v1H9v1H8v1H7v1H6v1H5V9H4V8H3V7H2V6H1V5H0V2h1V1h1V0z"/></svg>`;
+  // Each silhouette uses an integer grid. The second path adds the pale markings.
+  const petArt = new Map(Object.entries({
+    codex: [
+      "M4 0h2v1h1V0h2v1H8v1H6v1H4V2H3V1h1z M2 3h2v1h4V3h2v5H9v2H7V9H5v1H3V8H2z M0 5h1v2h2v1H1V7H0z",
+      "M4 7h4v1H4z"],
+    "claude-code": [
+      "M1 1h2v1h1v1h4V2h1V1h2v5h-1v1H9v2H8v1H7V9H5v1H4V8H3V7H2V6H1z M9 8h1V6h2v3h-1v1H9z",
+      "M2 5h2v1h1v1h2V6h1V5h2v2H9v1H7v1H5V8H3V7H2z M10 6h2v1h-2z"],
+    antigravity: [
+      "M0 2h1v1h2v1h1V3h4v1h1V3h2V2h1v3h-2v1h2v1h-2v1H9v1H8v1H7V9H5v1H4V9H3V8H2V7H0V6h2V5H0z",
+      "M6 0h1v1h1v1H7v1H6V2H5V1h1z M4 7h4v1H4z"],
+    pi: [
+      "M2 1h1v1h1v1h3V2h1V1h2v3h1v4h1v2H9V9H7v1H5V9H3v1H0V8h1V4h1z",
+      "M2 7h2v1H2z M8 7h2v1H8z"],
+    hermes: [
+      "M5 1h3v1H7v1H6v1h2v1h1V4h1V3h2v4h-1v1H9v1H8v1H7V9H5v1H4V8H2V7H1V6H0V3h2v1h1v1h1V4h1z",
+      "M0 3h2v1h1v1h1v1H2V5H0z M9 5h1V4h2v2h-1v1H9z"]
+  }));
+  function renderPerches(selected) {
+    const running = new Set(state.overview.sessions.filter(s => s.status === "running").map(s => s.adapter));
+    const markup = state.overview.adapters.filter(a => a.enabled && petArt.has(a.name)).map((a, i) => {
+      const [body, markings] = petArt.get(a.name);
+      const live = running.has(a.name);
+      const status = live ? t("stRunning") : t("stIdle");
+      const title = esc(`${a.label || a.name} · ${status} / ${state.lang === "zh" ? "点击切换" : "Click to switch"}`);
+      return `<button type="button" class="pet${live || selected === a.name ? " lit" : ""}" data-pet="${esc(a.name)}"
+        style="--pet:${color(a.name)};--delay:${-0.63*i}s" aria-pressed="${selected === a.name}" aria-label="${title}" title="${title}">
+        <svg aria-hidden="true" shape-rendering="crispEdges" viewBox="0 0 12 10"><path fill="currentColor" d="${body}"/>
+        <path fill="#fff4db" d="${markings}"/><path fill="#172333" d="M4 5h1v1H4z M7 5h1v1H7z"/></svg></button>`;
+    }).join("");
+    for (const perch of document.querySelectorAll(".pet-perch")) {
+      if (perchMarkup.get(perch) === markup) continue;
+      const focused = perch.contains(document.activeElement) && document.activeElement.dataset.pet;
+      perch.innerHTML = markup;
+      perchMarkup.set(perch, markup);
+      if (focused) perch.querySelector(`[data-pet="${CSS.escape(focused)}"]`)?.focus({preventScroll:true});
+    }
+  }
+  const perchMarkup = new WeakMap();
   const pickerSync = new Map();
   let openPicker = null;
   const pickerTitles = {host: "lblHost", adapter: "lblAdapter", mode: "lblSandbox", gpu: "lblGpuPolicy"};
@@ -838,6 +877,12 @@
   const collapsed = new Set();
   const expandedSubagents = new Set();
 
+  const expandedHistory = new Set();
+  function primaryCandidate(s) {
+    const title = (s.title || "").trim();
+    return s.status === "running" || (title && !title.startsWith("[POLYPHONIA GUARDRAILS]") && [...title].length <= 72);
+  }
+
   function renderSessions() {
     const agents = new Map();
     const hosts = new Map();
@@ -855,18 +900,30 @@
     const children = new Map();
     const timestamp = s => Date.parse(s.updated_at) || 0;
     const recent = Array.from(visible.values()).sort((a, b) => timestamp(b) - timestamp(a));
-    for (const s of recent) {
-      let section;
-      if (state.groupBy === "agent") {
-        if (!agents.has(s.adapter)) agents.set(s.adapter, {roots: [], orphans: [], count: 0});
-        section = agents.get(s.adapter);
+    const primaryKeys = new Set();
+    if (state.groupBy === "agent") {
+      for (const s of recent) {
+        if (!agents.has(s.adapter)) agents.set(s.adapter, {roots: [], orphans: [], primary: [], primaryCount: 0, count: 0});
+        const section = agents.get(s.adapter);
         section.count++;
+        if (query || (section.primaryCount < 6 && primaryCandidate(s))) {
+          primaryKeys.add(sessionKey(s));
+          section.primaryCount++;
+        }
       }
+    }
+    for (const s of recent) {
+      const primary = primaryKeys.has(sessionKey(s));
+      let section = agents.get(s.adapter);
       const parentId = s.metadata?.parent_session_id;
       const parentKey = sessionKey({...s, session_id: parentId});
-      if (parentId && visible.has(parentKey)) {
+      if (parentId && visible.has(parentKey) && primaryKeys.has(parentKey) === primary && !query) {
         if (!children.has(parentKey)) children.set(parentKey, []);
         children.get(parentKey).push(s);
+        continue;
+      }
+      if (primary) {
+        section.primary.push(s);
         continue;
       }
       if (state.groupBy === "host") {
@@ -885,22 +942,28 @@
       const count = sessions.length;
       const label = orphan ? (state.lang === "zh" ? "其他子 Agent" : "Other subagents") :
         (state.lang === "zh" ? `${count} 个子 Agent` : `${count} subagent${count === 1 ? "" : "s"}`);
-      const open = expandedSubagents.has(key) || query;
-      return `<details class="subagents" data-subagents="${esc(key)}" ${open ? "open" : ""}>
+      const prominent = primaryKeys.has(key);
+      const open = query || (prominent ? !collapsed.has(key) : expandedSubagents.has(key));
+      return `<details class="subagents" ${prominent ? "data-group" : "data-subagents"}="${esc(key)}" ${open ? "open" : ""}>
         <summary><span>${esc(label)}</span>${orphan ? `<small>${count}</small>` : ""}</summary>
         ${sessions.map(s => row(s, true)).join("")}</details>`;
     }
     function row(s, child = false) {
       const selected = state.activePeek && sessionKey(state.activePeek) === sessionKey(s);
-      return `<button class="session-row" aria-pressed="${!!selected}" data-session="${esc(sessionKey(s))}" style="--agent:${color(s.adapter)}">
+      return `<button class="session-row${s.status === "running" ? " is-running" : ""}" aria-pressed="${!!selected}" data-session="${esc(sessionKey(s))}" style="--agent:${color(s.adapter)}">
         ${soulHeart(s.adapter, s.status === "running")}<strong>${child ? "↳ " : ""}${esc((child && s.metadata?.agent_nickname) || s.title || s.session_id)}</strong>
-        <span class="row-meta"><span>${esc(hostLabels.get(s.host) || s.host)} · ${esc(repoLabel(s.cwd))}</span><time>${esc(formatRelative(s.updated_at))}</time></span></button>` + disclosure(sessionKey(s), children.get(sessionKey(s)));
+        <span class="row-meta"><span>${esc(hostLabels.get(s.host) || s.host)} · ${esc(repoLabel(s.cwd))}</span> · <time>${esc(formatRelative(s.updated_at))}</time></span></button>` + disclosure(sessionKey(s), children.get(sessionKey(s)));
     }
     const sectionBody = (section, key) => section.roots.map(s => row(s)).join("") + disclosure(key, section.orphans, true);
     const sections = state.groupBy === "agent" ? Array.from(agents, ([adapter, section]) => {
       const key = JSON.stringify(["agent", adapter]);
       const label = state.overview.adapters.find(a => a.name === adapter)?.label || adapter;
-      return group(key, label, sectionBody(section, key), section.count, soulHeart(adapter));
+      const primary = section.primary.map(s => row(s, !!s.metadata?.is_subagent)).join("");
+      const count = section.count - section.primaryCount;
+      const caption = state.lang === "zh" ? "一次性派单与更早会话" : "One-shot &amp; older";
+      const history = count ? `<details class="session-history" data-history="${esc(key)}" ${expandedHistory.has(key) ? "open" : ""}>
+        <summary>${caption} (${count})</summary>${sectionBody(section, key)}</details>` : "";
+      return group(key, label, primary + history, section.count, soulHeart(adapter));
     }) : Array.from(hosts, ([host, dirs]) => {
       const projects = Array.from(dirs, ([cwd, section]) => {
         const key = JSON.stringify(["folder", host, cwd]);
@@ -936,6 +999,8 @@
     const host = $("dispatchHost").value;
     const adapter = $("dispatchAdapter").value;
     const cwd = $("dispatchCwd").value;
+    renderPerches(adapter);
+    $("dispatchForm").classList.toggle("is-waiting", chat.exchanges.some(x => !x.record));
     const title = session?.title || session?.session_id || t("newSession");
     $("peekTitle").textContent = title;
     document.querySelector(".cockpit-chat").style.setProperty("--agent", color(adapter));
@@ -1441,6 +1506,11 @@
     $("sessionList").addEventListener("toggle", ev => {
       const group = ev.target;
       if (!group.isConnected) return;
+      if (group.dataset.history) {
+        if (group.open) expandedHistory.add(group.dataset.history);
+        else expandedHistory.delete(group.dataset.history);
+        return;
+      }
       if (group.dataset.subagents) {
         if (!state.sessionSearch.trim()) {
           if (group.open) expandedSubagents.add(group.dataset.subagents);
@@ -1448,7 +1518,7 @@
         }
         return;
       }
-      if (!group.dataset.group) return;
+      if (!group.dataset.group || state.sessionSearch.trim()) return;
       if (group.open) collapsed.delete(group.dataset.group);
       else collapsed.add(group.dataset.group);
     }, true);
@@ -1458,6 +1528,17 @@
       for (const id of ["dispatchPrompt","reviewQuestion","reviewDiff"]) $(id).value = "";
       $(state.composerMode === "dispatch" ? "dispatchPrompt" : "reviewQuestion").focus();
     });
+    for (const perch of document.querySelectorAll(".pet-perch")) {
+      perch.addEventListener("click", ev => {
+        const pet = ev.target.closest("[data-pet]");
+        if (!pet) return;
+        const select = $("dispatchAdapter");
+        if (select.value !== pet.dataset.pet) {
+          select.value = pet.dataset.pet;
+          select.dispatchEvent(new Event("change"));
+        }
+      });
+    }
     $("gpuVialStrip").addEventListener("click", () => setView("nodes"));
     $("peekRefreshBtn").addEventListener("click", () => {
       const s = state.activePeek;

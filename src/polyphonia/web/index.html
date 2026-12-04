@@ -72,8 +72,11 @@
 
   <main id="viewDeck">
     <aside class="cockpit-sidebar" id="railPanel" aria-label="Sessions">
-      <button class="new-chat" id="newChatBtn" type="button"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span data-i18n="newChat">新建会话</span></button>
-      <button class="node-summary" id="gpuVialStrip" type="button" aria-controls="viewNodes"><span id="nodeSummary"></span><span class="vial-bank"></span></button>
+      <div class="pet-perch mini-perch"></div>
+      <div class="sidebar-topbar">
+        <button class="node-summary" id="gpuVialStrip" type="button" aria-controls="viewNodes"><span id="nodeSummary"></span><span class="vial-bank"></span></button>
+        <button class="new-chat" id="newChatBtn" type="button"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span data-i18n="newChat">新建</span></button>
+      </div>
       <div class="tree-tools">
         <div class="session-heading">
           <h2 id="sessionsTitle" data-i18n="sessionsTitle">会话</h2>
@@ -116,6 +119,7 @@
       </div>
       <div class="composer-dock">
         <form class="composer-form" id="dispatchForm">
+          <div class="pet-perch dock-perch"></div>
           <div class="routing">
             <label class="field">
               <span class="field-label" data-i18n="lblAdapter">适配器</span>
