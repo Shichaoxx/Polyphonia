@@ -685,11 +685,11 @@
   }
 
   const colors = new Map(Object.entries({
-    codex: "#22c55e", "claude-code": "#f97316", antigravity: "#3b82f6", pi: "#a855f7",
-    hermes: "#06b6d4", "gemini-cli": "#eab308", "kimi-code": "#eab308",
+    codex: "#e2e8f0", "claude-code": "#d97757", antigravity: "#a855f7", dsh: "#3b82f6",
+    pi: "#8b5cf6", hermes: "#06b6d4", "gemini-cli": "#eab308", "kimi-code": "#eab308",
   }));
   const color = adapter => colors.get(adapter) || "#ef4444";
-  const soulHeart = (adapter, running = false) => `<svg class="soul-heart${running ? " running" : ""}" style="--agent:${color(adapter)}" viewBox="0 0 11 10" width="12" height="11" aria-hidden="true" shape-rendering="crispEdges"><path fill="currentColor" d="M2 0h2v1h1v1h1V1h1V0h2v1h1v1h1v3h-1v1H9v1H8v1H7v1H6v1H5V9H4V8H3V7H2V6H1V5H0V2h1V1h1V0z"/></svg>`;
+  const soulHeart = (adapter, running = false) => `<svg class="soul-heart${running ? " running" : ""}" style="--agent:${color(adapter)}" viewBox="0 0 11 10" width="12" height="11" aria-hidden="true" shape-rendering="crispEdges"><path fill="${adapter === "antigravity" ? "url(#soul-rainbow)" : "currentColor"}" d="M2 0h2v1h1v1h1V1h1V0h2v1h1v1h1v3h-1v1H9v1H8v1H7v1H6v1H5V9H4V8H3V7H2V6H1V5H0V2h1V1h1V0z"/></svg>`;
   function hasPet(adapter) {
     return adapter.enabled && $(`pet-${adapter.name}`)?.closest(".pet-sprites");
   }
