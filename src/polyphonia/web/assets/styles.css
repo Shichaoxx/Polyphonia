@@ -1761,17 +1761,18 @@ html[data-theme="dark"] .opt-menu {
 #copyLatestBtn:disabled { opacity:.45; cursor:default; }
 #copyLatestBtn:not(:disabled):hover { color:var(--ink); background:var(--bg-subtle); }
 .pet-sprites { position:absolute; pointer-events:none; }
-.pet-perch { display:flex; align-items:flex-end; gap:3px; }
+.pet-perch, .dock-perch { display:flex; align-items:flex-end; gap:3px; }
 .dock-perch { position:absolute; bottom:100%; right:18px; z-index:1; }
+.perch-fire { pointer-events:none; }
 .mini-perch { display:none; }
 .pet {
   position:relative; display:grid; place-items:end center; width:34px; height:32px;
   padding:0; border:0; border-radius:6px; background:transparent; transform-origin:bottom center;
 }
-.pet-body { width:32px; height:28px; transform-origin:50% 100%; filter:drop-shadow(0 1px 1px #28304038); }
+.pet-body { transform-origin:50% 100%; }
 .pet[aria-pressed="true"] .pet-body { filter:drop-shadow(0 0 3px color-mix(in srgb, var(--pet) 54%, transparent)); }
 .pet.lit .pet-body { filter:drop-shadow(0 0 4px #fb923c75); }
-.pet-note { display:none; position:absolute; width:9px; height:10px; right:1px; bottom:27px; color:var(--ochre); }
+.pet-note { display:none; position:absolute; width:9px; height:10px; right:1px; bottom:20px; color:var(--ochre); }
 .pet.lit .pet-note { display:block; }
 .pet:focus-visible { outline:2px solid var(--pet); outline-offset:2px; }
 @media (width < 760px) {
@@ -1783,11 +1784,13 @@ html[data-theme="dark"] .opt-menu {
   #dispatchForm::before, #dispatchForm::after { transition:opacity .3s ease; }
   #dispatchForm.is-waiting::after { animation:rim-breathe 2.8s ease-in-out infinite alternate; }
   @keyframes rim-breathe { from { opacity:.3; } to { opacity:.65; } }
+  .perch-flame { animation:fire-flicker .8s steps(1,end) infinite; }
+  @keyframes fire-flicker { 50% { transform:translateY(1px); } }
   .pet-body { animation:pet-idle var(--period) ease-in-out var(--delay) infinite; }
   .pet.lit .pet-note { animation:note-float 1.8s ease-out var(--delay) infinite; }
   .pet:is(:hover,:focus-visible) { transform:translateY(-4px) scale(1.12); }
   .pet.is-hopping { animation:pet-hop 420ms var(--ease-spring); }
-  @keyframes pet-idle { 0%, 35%, 100% { translate:0 0; } 68% { translate:0 -2px; } }
+  @keyframes pet-idle { 0%, 35%, 100% { translate:0 0; } 68% { transform:scaleY(.95); } }
   @keyframes note-float {
     0% { opacity:0; transform:translateY(2px); }
     25%, 65% { opacity:1; }

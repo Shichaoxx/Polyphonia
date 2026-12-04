@@ -706,7 +706,7 @@
       if (perch.dataset.roster !== roster) {
         perch.innerHTML = pets.map((a, i) => `<button type="button" class="pet" data-pet="${esc(a.name)}"
           style="--pet:${color(a.name)};--period:${2.8 + i * .2}s;--delay:${-.63 * i}s">
-          <svg class="pet-body" viewBox="0 0 16 14" shape-rendering="crispEdges" aria-hidden="true"><use href="#pet-${esc(a.name)}"/></svg>
+          <svg class="pet-body" viewBox="0 0 16 11" width="28" height="20" preserveAspectRatio="xMidYMax meet" shape-rendering="crispEdges" aria-hidden="true"><use href="#pet-${esc(a.name)}"/></svg>
           <svg class="pet-note" viewBox="0 0 7 8" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M3 0h2v1h2v2H5V2H4v4H3v1H1V6H0V5h1V4h2z"/></svg>
         </button>`).join("");
         perch.dataset.roster = roster;
